@@ -188,7 +188,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             {
                 return this.Fail(
                     ErrorType.Validation,
-                    "Ви останній власник проєкту і не можете вийти. Спершу призначте іншого власника.");
+                    "Ви останній власник проєкту і не можете вийти. Спершу передайте власність іншому учаснику (кнопка «Передати власність»).");
             }
         }
 

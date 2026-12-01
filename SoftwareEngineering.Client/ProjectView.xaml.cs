@@ -303,7 +303,7 @@ public partial class ProjectsView : UserControl
         }
 
         var answer = MessageBox.Show(
-            $"Ви дійсно бажаєте покинути проєкт \"{_selectedProject.Name}\"?\nВи втратите доступ до проєкту, а призначені вам завдання буде знято.",
+            $"Ви дійсно бажаєте покинути проєкт \"{_selectedProject.Name}\"?\nВи втратите доступ до проєкту. З завдань, де ви виконавець, вас буде знято, а завдання, автором яких ви є, перейдуть власнику проєкту.",
             "Покинути проєкт",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);

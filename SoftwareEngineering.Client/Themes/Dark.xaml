@@ -36,6 +36,8 @@
 
     <SolidColorBrush x:Key="Brush.Success" Color="#16825D"/>
     <SolidColorBrush x:Key="Brush.SuccessText" Color="#89D185"/>
+    <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#1E3A2A"/>
+    <SolidColorBrush x:Key="Brush.SuccessSoftText" Color="#89D185"/>
 
     <SolidColorBrush x:Key="Brush.Warning" Color="#9A6700"/>
     <SolidColorBrush x:Key="Brush.WarningText" Color="#CCA700"/>
