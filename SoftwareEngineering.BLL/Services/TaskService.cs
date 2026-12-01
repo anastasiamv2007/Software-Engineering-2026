@@ -48,6 +48,78 @@ public class TaskService : BaseService, ITaskService
         return Result.Ok(models);
     }
 
+    public async Task<Result<MyWorkModel>> GetMyWorkAsync(Guid userId, DateTime? asOfUtc = null)
+    {
+        if (userId == Guid.Empty)
+        {
+            return this.Fail<MyWorkModel>(ErrorType.Validation, "Ідентифікатор користувача не вказано.");
+        }
+
+        var nowUtc = (asOfUtc ?? DateTime.UtcNow).ToUniversalTime();
+        var localToday = nowUtc.ToLocalTime().Date;
+
+        var entities = await this.taskRepository.GetAssignedToUserAsync(userId);
+        var models = entities.Select(ToModel).ToList();
+
+        var overdue = new List<TaskModel>();
+        var today = new List<TaskModel>();
+        var upcoming = new List<TaskModel>();
+        var done = new List<TaskModel>();
+        var needsRevision = new List<TaskModel>();
+
+        foreach (var task in models.OrderBy(t => t.Deadline ?? DateTime.MaxValue).ThenBy(t => t.Priority))
+        {
+            if (task.Status == TaskItemStatus.Done)
+            {
+                done.Add(task);
+                continue;
+            }
+
+            if (task.Status == TaskItemStatus.NeedsRevision)
+            {
+                needsRevision.Add(task);
+            }
+
+            if (!task.Deadline.HasValue)
+            {
+                upcoming.Add(task);
+                continue;
+            }
+
+            var deadlineUtc = task.Deadline.Value.ToUniversalTime();
+            if (deadlineUtc < nowUtc)
+            {
+                overdue.Add(task);
+            }
+            else if (deadlineUtc.ToLocalTime().Date == localToday)
+            {
+                today.Add(task);
+            }
+            else
+            {
+                upcoming.Add(task);
+            }
+        }
+
+        this.Logger.Information(
+            "Завантажено «Моя робота» для {UserId}: прострочені={Overdue}, сьогодні={Today}, найближчі={Upcoming}, виконано={Done}, доопрацювання={NeedsRevision}",
+            userId,
+            overdue.Count,
+            today.Count,
+            upcoming.Count,
+            done.Count,
+            needsRevision.Count);
+
+        return Result.Ok(new MyWorkModel
+        {
+            Overdue = overdue,
+            Today = today,
+            Upcoming = upcoming,
+            Done = done,
+            NeedsRevision = needsRevision,
+        });
+    }
+
     public async Task<Result<TaskDetailsModel>> GetDetailsAsync(Guid taskId, Guid currentUserId)
     {
         if (taskId == Guid.Empty || currentUserId == Guid.Empty)
@@ -613,6 +685,7 @@ public class TaskService : BaseService, ITaskService
         {
             Id = entity.Id,
             ProjectId = entity.ProjectId,
+            ProjectName = entity.Project?.Name,
             TaskCode = entity.TaskCode,
             Title = entity.Title,
             Description = entity.Description,

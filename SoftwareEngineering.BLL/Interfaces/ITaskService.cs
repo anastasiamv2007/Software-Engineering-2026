@@ -14,6 +14,11 @@ public interface ITaskService : IService
     Task<Result<IReadOnlyList<TaskModel>>> GetUserTasksAsync(Guid userId);
 
     /// <summary>
+    /// Усі активні завдання, призначені поточному користувачеві, згруповані за терміновістю та статусом доопрацювання.
+    /// </summary>
+    Task<Result<MyWorkModel>> GetMyWorkAsync(Guid userId, DateTime? asOfUtc = null);
+
+    /// <summary>
     /// Повна інформація про завдання; доступна лише учасникам його проєкту.
     /// </summary>
     Task<Result<TaskDetailsModel>> GetDetailsAsync(Guid taskId, Guid currentUserId);
