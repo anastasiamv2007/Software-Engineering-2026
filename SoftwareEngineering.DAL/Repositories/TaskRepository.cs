@@ -50,6 +50,17 @@ public class TaskRepository : ITaskRepository
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<TaskItem>> GetAssignedToUserAsync(Guid userId)
+    {
+        await using var context = await this.contextFactory.CreateDbContextAsync();
+        return await context.Tasks
+            .AsNoTracking()
+            .Include(task => task.Project)
+            .Include(task => task.Category)
+            .Where(task => task.AssigneeId == userId)
+            .ToListAsync();
+    }
+
     public async Task<TaskItem?> GetDetailsAsync(Guid id)
     {
         await using var context = await this.contextFactory.CreateDbContextAsync();

@@ -894,8 +894,100 @@
                     </Border>
                 </Grid>
             </Grid>
+            <!-- 10. МОЯ РОБОТА (4-колонкова дошка за макетом) -->
             <Grid x:Name="Page_MyWork" Visibility="Collapsed">
-                <TextBlock Text="Моя робота: у розробці" Style="{StaticResource PageTitle}"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Заголовок + пошук і оновлення -->
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <TextBox x:Name="MyWorkSearchBox" Width="230" Height="34" VerticalContentAlignment="Center" Padding="10,0"
+                                 Margin="0,0,8,0" ToolTip="Пошук за назвою, кодом або проєктом" TextChanged="MyWorkSearchBox_TextChanged"/>
+                        <Button x:Name="RefreshMyWorkButton" Content="Оновити" Style="{StaticResource SecondaryButton}"
+                                Height="34" Click="RefreshMyWork_Click"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Моя робота" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Усі призначені мені завдання, структуровані за терміном виконання" Style="{StaticResource PageSubtitle}"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Плашка, якщо є завдання на доопрацюванні -->
+                <Border x:Name="MyWorkRevisionBanner" Grid.Row="1" Visibility="Collapsed"
+                        Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningSoftBorder}"
+                        BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,14">
+                    <TextBlock x:Name="MyWorkRevisionBannerText" Foreground="{DynamicResource Brush.WarningSoftText}"
+                               FontWeight="SemiBold" FontSize="12"/>
+                </Border>
+
+                <!-- 4 колонки: Протерміновано / Сьогодні / Найближчі / Виконано -->
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Колонка 1: Протерміновано -->
+                    <DockPanel Grid.Column="0">
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.DangerSoft}" CornerRadius="10" Padding="8,2">
+                                <TextBlock x:Name="MyWorkOverdueBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerSoftText}"/>
+                            </Border>
+                            <TextBlock Text="Протерміновано" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerText}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="MyWorkOverdueColumn"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <!-- Колонка 2: Сьогодні -->
+                    <DockPanel Grid.Column="2">
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="8,2">
+                                <TextBlock x:Name="MyWorkTodayBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                            </Border>
+                            <TextBlock Text="Сьогодні" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentText}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="MyWorkTodayColumn"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <!-- Колонка 3: Найближчі -->
+                    <DockPanel Grid.Column="4">
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="10" Padding="8,2">
+                                <TextBlock x:Name="MyWorkUpcomingBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                            </Border>
+                            <TextBlock Text="Найближчі" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="MyWorkUpcomingColumn"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <!-- Колонка 4: Виконано -->
+                    <DockPanel Grid.Column="6">
+                        <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SuccessSoft}" CornerRadius="10" Padding="8,2">
+                                <TextBlock x:Name="MyWorkDoneBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessSoftText}"/>
+                            </Border>
+                            <TextBlock Text="Виконано" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessText}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="MyWorkDoneColumn"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
             </Grid>
             <Grid x:Name="Page_Collab" Visibility="Collapsed">
                 <TextBlock Text="Співпраця: у розробці" Style="{StaticResource PageTitle}"/>

@@ -344,6 +344,11 @@ namespace SoftwareEngineering.Client
             {
                 LoadProfileForm();
             }
+
+            if (page == "MyWork")
+            {
+                await LoadMyWorkAsync();
+            }
         }
 
         private void CancelToTasks_Click(object sender, RoutedEventArgs e)
@@ -366,6 +371,10 @@ namespace SoftwareEngineering.Client
             if (Page_Calendar.Visibility == Visibility.Visible)
             {
                 RenderCalendar();
+            }
+            if (Page_MyWork.Visibility == Visibility.Visible)
+            {
+                await LoadMyWorkAsync();
             }
 
             await UpdateStatsAsync(); ;
@@ -1732,6 +1741,200 @@ namespace SoftwareEngineering.Client
             NewPasswordBox.Clear();
             ConfirmPasswordBox.Clear();
             MessageBox.Show("Пароль змінено.", "Готово", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        // ---------- Моя робота ----------
+
+        private MyWorkModel? currentMyWork;
+
+        private async void RefreshMyWork_Click(object sender, RoutedEventArgs e)
+        {
+            using (UiBusy.Disable(RefreshMyWorkButton))
+            {
+                await LoadMyWorkAsync();
+            }
+        }
+
+        private void MyWorkSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            RenderMyWorkBoard();
+        }
+
+        private async Task LoadMyWorkAsync()
+        {
+            var result = await taskService.GetMyWorkAsync(CurrentUserId);
+            if (result.ShowIfFailed("Не вдалося завантажити розділ «Моя робота»"))
+            {
+                return;
+            }
+
+            currentMyWork = result.Value!;
+            RenderMyWorkBoard();
+        }
+
+        private void RenderMyWorkBoard()
+        {
+            if (currentMyWork is null)
+            {
+                return;
+            }
+
+            var query = MyWorkSearchBox.Text?.Trim() ?? string.Empty;
+            bool Matches(TaskModel task) =>
+                string.IsNullOrEmpty(query) ||
+                task.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                task.TaskCode.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrEmpty(task.ProjectName) && task.ProjectName.Contains(query, StringComparison.OrdinalIgnoreCase));
+
+            var overdue = currentMyWork.Overdue.Where(Matches).ToList();
+            var today = currentMyWork.Today.Where(Matches).ToList();
+            var upcoming = currentMyWork.Upcoming.Where(Matches).ToList();
+            var done = currentMyWork.Done.Where(Matches).ToList();
+
+            MyWorkOverdueBadge.Text = overdue.Count.ToString();
+            MyWorkTodayBadge.Text = today.Count.ToString();
+            MyWorkUpcomingBadge.Text = upcoming.Count.ToString();
+            MyWorkDoneBadge.Text = done.Count.ToString();
+
+            if (currentMyWork.NeedsRevision.Count > 0)
+            {
+                MyWorkRevisionBannerText.Text = $"⚠ Завдань на доопрацюванні: {currentMyWork.NeedsRevision.Count} — перевірте зауваження рецензента.";
+                MyWorkRevisionBanner.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                MyWorkRevisionBanner.Visibility = Visibility.Collapsed;
+            }
+
+            FillMyWorkColumn(MyWorkOverdueColumn, overdue, "Brush.DangerText", isOverdue: true, isDone: false);
+            FillMyWorkColumn(MyWorkTodayColumn, today, "Brush.AccentText", isOverdue: false, isDone: false);
+            FillMyWorkColumn(MyWorkUpcomingColumn, upcoming, "Brush.TextMuted", isOverdue: false, isDone: false);
+            FillMyWorkColumn(MyWorkDoneColumn, done, "Brush.TextFaint", isOverdue: false, isDone: true);
+        }
+
+        private void FillMyWorkColumn(StackPanel column, IReadOnlyList<TaskModel> tasks, string codeBrushKey, bool isOverdue, bool isDone)
+        {
+            column.Children.Clear();
+
+            if (tasks.Count == 0)
+            {
+                var empty = new TextBlock
+                {
+                    Text = "Немає завдань",
+                    FontSize = 12,
+                    Margin = new Thickness(4, 6, 0, 0),
+                };
+                empty.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextFaint");
+                column.Children.Add(empty);
+                return;
+            }
+
+            foreach (var task in tasks)
+            {
+                column.Children.Add(CreateMyWorkCard(task, codeBrushKey, isOverdue, isDone));
+            }
+        }
+
+        private Border CreateMyWorkCard(TaskModel task, string codeBrushKey, bool isOverdue, bool isDone)
+        {
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 12, 14, 12),
+                Margin = new Thickness(0, 0, 0, 10),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Opacity = isDone ? 0.72 : 1.0,
+                ToolTip = "Натисніть, щоб відкрити деталі завдання",
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "Brush.Surface");
+            card.SetResourceReference(Border.BorderBrushProperty, isOverdue ? "Brush.DangerSoftBorder" : "Brush.Border");
+            card.MouseLeftButtonUp += async (_, _) => await OpenTaskDetailsAsync(task.Id);
+
+            var stack = new StackPanel();
+
+            // Верхній рядок: код (PL-110) зліва + короткий дедлайн (Вчора / 19:00 / 26 Жовт.) справа
+            var topRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var deadlineText = new TextBlock
+            {
+                Text = FormatMyWorkDeadline(task.Deadline),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+            };
+            deadlineText.SetResourceReference(TextBlock.ForegroundProperty, isOverdue ? "Brush.DangerText" : "Brush.TextMuted");
+            DockPanel.SetDock(deadlineText, Dock.Right);
+            topRow.Children.Add(deadlineText);
+
+            var codeText = new TextBlock
+            {
+                Text = task.TaskCode,
+                FontSize = 11,
+                FontWeight = FontWeights.Bold,
+            };
+            codeText.SetResourceReference(TextBlock.ForegroundProperty, codeBrushKey);
+            topRow.Children.Add(codeText);
+            stack.Children.Add(topRow);
+
+            // Назва завдання
+            var titleText = new TextBlock
+            {
+                Text = task.Title,
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10),
+            };
+            titleText.SetResourceReference(TextBlock.ForegroundProperty, isDone ? "Brush.TextMuted" : "Brush.Text");
+            stack.Children.Add(titleText);
+
+            // Нижні бейджі: категорія + проєкт (та «На доопрацюванні», якщо повернуто)
+            var badges = new WrapPanel();
+            if (task.CategoryName != null)
+            {
+                badges.Children.Add(CreateCategoryBadge(task.CategoryName, task.CategoryColorHex ?? "#64748B"));
+            }
+
+            if (!string.IsNullOrWhiteSpace(task.ProjectName))
+            {
+                badges.Children.Add(CreateBadge(task.ProjectName, "Brush.SurfaceAlt", "Brush.TextSecondary"));
+            }
+
+            if (task.Status == TaskItemStatus.NeedsRevision)
+            {
+                badges.Children.Add(CreateBadge("На доопрацюванні", "Brush.WarningSoft", "Brush.WarningSoftText"));
+            }
+
+            stack.Children.Add(badges);
+            card.Child = stack;
+            return card;
+        }
+
+        private static string FormatMyWorkDeadline(DateTime? deadlineUtc)
+        {
+            if (!deadlineUtc.HasValue)
+            {
+                return "Без дати";
+            }
+
+            var local = deadlineUtc.Value.ToLocalTime();
+            var today = DateTime.Today;
+
+            if (local.Date == today)
+            {
+                return local.ToString("HH:mm");
+            }
+
+            if (local.Date == today.AddDays(-1))
+            {
+                return "Вчора";
+            }
+
+            if (local.Date == today.AddDays(1))
+            {
+                return "Завтра";
+            }
+
+            return Capitalize(local.ToString("d MMM", UkrainianCulture));
         }
     }
 }
