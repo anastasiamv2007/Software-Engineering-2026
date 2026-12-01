@@ -79,6 +79,7 @@ public partial class ProjectsView : UserControl
             var ownerOnly = isOwner ? Visibility.Visible : Visibility.Collapsed;
 
             TxtProjectName.IsReadOnly = !isOwner;
+            BtnLeaveProject.Visibility = Visibility.Visible;
             BtnTransferOwnership.Visibility = ownerOnly;
             BtnSave.Visibility = ownerOnly;
             BtnDelete.Visibility = ownerOnly;
@@ -103,6 +104,7 @@ public partial class ProjectsView : UserControl
         TxtCreatedAt.Text = DateTime.Now.ToString("dd.MM.yyyy HH:mm");
 
         TxtProjectName.IsReadOnly = false;
+        BtnLeaveProject.Visibility = Visibility.Collapsed;
         BtnTransferOwnership.Visibility = Visibility.Collapsed;
         BtnSave.Visibility = Visibility.Visible;
         BtnDelete.Visibility = Visibility.Collapsed;
@@ -291,6 +293,37 @@ public partial class ProjectsView : UserControl
         {
             ProjectsChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private async void BtnLeaveProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedProject == null)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Ви дійсно бажаєте покинути проєкт \"{_selectedProject.Name}\"?\nВи втратите доступ до проєкту, а призначені вам завдання буде знято.",
+            "Покинути проєкт",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var currentUserId = _userSession.CurrentUser?.Id ?? Guid.Empty;
+        var result = await _projectMemberService.LeaveProjectAsync(_selectedProject.Id, currentUserId);
+
+        if (result.ShowIfFailed("Не вдалося покинути проєкт"))
+        {
+            return;
+        }
+
+        MessageBox.Show($"Ви покинули проєкт \"{_selectedProject.Name}\".", "Успіх", MessageBoxButton.OK, MessageBoxImage.Information);
+        await LoadProjectsAsync();
+        ProjectsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async void BtnTransferOwnership_Click(object sender, RoutedEventArgs e)

@@ -115,6 +115,10 @@
 
                 <!-- Кнопки керування проєктом (лише для Owner) -->
                 <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="BtnLeaveProject" Content="Покинути проєкт" Width="145" Height="36" 
+                            Background="{DynamicResource Brush.Danger}" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand" 
+                            Click="BtnLeaveProject_Click" Margin="0,0,10,0"/>
+
                     <Button x:Name="BtnTransferOwnership" Content="Передати власність" Width="155" Height="36" 
                             Background="{DynamicResource Brush.Warning}" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Cursor="Hand" 
                             Click="BtnTransferOwnership_Click" Margin="0,0,10,0"/>

@@ -12,6 +12,7 @@ public interface IProjectMemberService : IService
     Task<Result> AddCoExecutorAsync(Guid projectId, string email, Guid currentUserId);
     Task<Result<IReadOnlyList<ProjectMemberModel>>> GetMembersAsync(Guid projectId, Guid currentUserId);
     Task<Result> RemoveMemberAsync(Guid projectId, Guid memberId, Guid currentUserId);
+    Task<Result> LeaveProjectAsync(Guid projectId, Guid currentUserId);
 
     /// <summary>
     /// Змінює роль учасника між CoExecutor та Reviewer (Читач). Змінювати роль може лише Owner проєкту.

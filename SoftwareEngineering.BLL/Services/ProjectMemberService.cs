@@ -164,6 +164,47 @@ public class ProjectMemberService : BaseService, IProjectMemberService
         return Result.Ok();
     }
 
+    public async Task<Result> LeaveProjectAsync(Guid projectId, Guid currentUserId)
+    {
+        if (projectId == Guid.Empty || currentUserId == Guid.Empty)
+        {
+            return this.Fail(ErrorType.Validation, "Не вказано проєкт або користувача.");
+        }
+
+        // 1. Користувач є учасником проєкту
+        var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
+        if (currentRole is null)
+        {
+            return this.Fail(ErrorType.NotFound, "Ви не є учасником цього проєкту.");
+        }
+
+        // 2. Останній власник вийти не може — спершу має передати власність
+        if (currentRole == ProjectRole.Owner)
+        {
+            var members = await this.projectRepository.GetMembersAsync(projectId);
+            var ownersCount = members.Count(member => member.Role == ProjectRole.Owner);
+
+            if (ownersCount <= 1)
+            {
+                return this.Fail(
+                    ErrorType.Validation,
+                    "Ви останній власник проєкту і не можете вийти. Спершу призначте іншого власника.");
+            }
+        }
+
+        // 3. Та сама транзакція в репозиторії, що і при вилученні (#50):
+        // видаляє учасника з проєкту та знімає його з завдань
+        var reassigned = await this.projectRepository.RemoveMemberAsync(projectId, currentUserId);
+
+        this.Logger.Information(
+            "Користувач {UserId} (роль {Role}) покинув проєкт {ProjectId}; перепризначено задач: {Count}",
+            currentUserId,
+            currentRole.Value,
+            projectId,
+            reassigned);
+
+        return Result.Ok();
+    }
     public async Task<Result> ChangeRoleAsync(Guid projectId, Guid memberId, ProjectRole newRole, Guid currentUserId)
     {
         // 1. Діє Owner
