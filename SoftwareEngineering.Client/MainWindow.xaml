@@ -513,6 +513,34 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Історія змін завдання (№12): хто, коли, що — від нових до старих -->
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock x:Name="DetailsHistoryText" Text="Історія змін" Style="{StaticResource FieldLabel}"/>
+                                    <ItemsControl x:Name="DetailsHistoryList" Margin="0,6,0,0">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate TargetType="ItemsControl">
+                                                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsPresenter/>
+                                                </ScrollViewer>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11" Foreground="{DynamicResource Brush.TextFaint}" Margin="8,0,0,0"/>
+                                                    <TextBlock TextWrapping="Wrap" FontSize="12">
+                                                        <Run Text="{Binding Actor, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}"/>
+                                                        <Run Text=" · "/>
+                                                        <Run Text="{Binding Text, Mode=OneWay}" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Учасники проєкту" Style="{StaticResource FieldLabel}"/>
@@ -992,8 +1020,57 @@
             <Grid x:Name="Page_Collab" Visibility="Collapsed">
                 <TextBlock Text="Співпраця: у розробці" Style="{StaticResource PageTitle}"/>
             </Grid>
+            <!-- АКТИВНОСТІ: стрічка історії змін з усіх проєктів користувача (№12) -->
             <Grid x:Name="Page_Activity" Visibility="Collapsed">
-                <TextBlock Text="Активності: у розробці" Style="{StaticResource PageTitle}"/>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <DockPanel Grid.Row="0" Margin="0,0,0,4">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <ComboBox x:Name="ActivityProjectFilter" Width="220" Height="34" Margin="0,0,8,0" DisplayMemberPath="Name"
+                                  ToolTip="Показати події лише одного проєкту" SelectionChanged="ActivityProjectFilter_SelectionChanged"/>
+                        <Button x:Name="RefreshActivityButton" Content="Оновити" Style="{StaticResource SecondaryButton}" Click="RefreshActivity_Click"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Активності" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Хто, коли і що змінив у ваших проєктах. Подвійний клік по події відкриває завдання." Style="{StaticResource PageSubtitle}"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <local:ClippingBorder Grid.Row="1" Style="{StaticResource Card}" Padding="0">
+                    <Grid>
+                        <ListBox x:Name="ActivityFeedList" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="ActivityFeedList_DoubleClick">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="16,10">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11" Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Top"/>
+                                            <StackPanel>
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding Where, Mode=OneWay}"/>
+                                                </TextBlock>
+                                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                                                    <Run Text="{Binding Actor, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}"/>
+                                                    <Run Text=" · "/>
+                                                    <Run Text="{Binding Text, Mode=OneWay}" Foreground="{DynamicResource Brush.Text}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="ActivityEmptyText" Text="Подій ще немає. Вони з'являться, щойно хтось змінить завдання чи проєкт."
+                                   Foreground="{DynamicResource Brush.TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                </local:ClippingBorder>
+
+                <Button Grid.Row="2" x:Name="ActivityMoreButton" Content="Показати ще" Style="{StaticResource SecondaryButton}"
+                        HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="ActivityMore_Click"/>
             </Grid>
             <Grid x:Name="Page_Categories" Visibility="Collapsed">
                 <Grid.RowDefinitions>

@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -12,12 +13,16 @@ public class ReviewService : BaseService, IReviewService
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
     private readonly ICommentRepository commentRepository;
+    private readonly IActivityRecorder activity;
 
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
     public ReviewService(
         ITaskRepository taskRepository,
         IProjectRepository projectRepository,
-        ICommentRepository commentRepository)
+        ICommentRepository commentRepository,
+        IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.taskRepository = taskRepository ?? throw new ArgumentNullException(nameof(taskRepository));
         this.projectRepository = projectRepository ?? throw new ArgumentNullException(nameof(projectRepository));
         this.commentRepository = commentRepository ?? throw new ArgumentNullException(nameof(commentRepository));
@@ -65,6 +70,7 @@ public class ReviewService : BaseService, IReviewService
             currentUserId,
             oldStatus,
             task.Status);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.SubmittedForReview, currentUserId));
 
         return Result.Ok();
     }
@@ -106,6 +112,7 @@ public class ReviewService : BaseService, IReviewService
             taskId,
             currentUserId,
             role);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.Approved, currentUserId) with { TargetUserId = task.AssigneeId });
 
         return Result.Ok();
     }
@@ -167,6 +174,11 @@ public class ReviewService : BaseService, IReviewService
             taskId,
             currentUserId,
             role);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.ReturnedForRevision, currentUserId) with
+        {
+            TargetUserId = task.AssigneeId,
+            NewValue = trimmedComment,
+        });
 
         return Result.Ok();
     }
