@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -14,9 +15,12 @@ public class ProjectMemberService : BaseService, IProjectMemberService
 
     private readonly IProjectRepository projectRepository;
     private readonly IUserRepository userRepository;
+    private readonly IActivityRecorder activity;
 
-    public ProjectMemberService(IProjectRepository projectRepository, IUserRepository userRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public ProjectMemberService(IProjectRepository projectRepository, IUserRepository userRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
     }
@@ -72,6 +76,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             targetUser.Id,
             normalizedEmail,
             projectId);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberAdded, currentUserId) { TargetUserId = targetUser.Id });
 
         return Result.Ok();
     }
@@ -173,6 +178,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             memberId,
             projectId,
             reassigned);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberRemoved, currentUserId) { TargetUserId = memberId });
 
         return Result.Ok();
     }
@@ -210,6 +216,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             currentRole.Value,
             projectId,
             reassigned);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberLeft, currentUserId) { TargetUserId = currentUserId });
 
         return Result.Ok();
     }
@@ -266,6 +273,12 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             projectId,
             oldRole.Value,
             newRole);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.RoleChanged, currentUserId)
+        {
+            TargetUserId = memberId,
+            OldValue = oldRole.Value.ToString(),
+            NewValue = newRole.ToString(),
+        });
 
         return Result.Ok();
     }
@@ -304,6 +317,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             projectId,
             currentUserId,
             newOwnerId);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.OwnershipTransferred, currentUserId) { TargetUserId = newOwnerId });
 
         return Result.Ok();
     }

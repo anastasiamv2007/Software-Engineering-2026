@@ -24,31 +24,75 @@ namespace SoftwareEngineering.DAL.Migrations
 
             modelBuilder.Entity("SoftwareEngineering.DAL.Entities.ActivityLog", b =>
                 {
-                    b.Property<Guid>("Id")
+                    b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
-                    b.Property<string>("Message")
+                    b.Property<string>("Action")
                         .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("message");
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("action");
 
-                    b.Property<Guid>("TaskId")
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("old_value");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<Guid?>("TargetUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_user_id");
+
+                    b.Property<Guid?>("TaskId")
                         .HasColumnType("uuid")
                         .HasColumnName("task_id");
+
+                    b.Property<string>("TaskTitle")
+                        .HasMaxLength(220)
+                        .HasColumnType("character varying(220)")
+                        .HasColumnName("task_title");
 
                     b.HasKey("Id")
                         .HasName("pk_activity_logs");
 
-                    b.HasIndex("TaskId")
-                        .HasDatabaseName("ix_activity_logs_task_id");
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_activity_logs_actor_id");
 
-                    b.ToTable("activity_logs", (string)null);
+                    b.HasIndex("ProjectId", "Id")
+                        .HasDatabaseName("ix_activity_logs_project_id_id");
+
+                    b.HasIndex("TargetUserId", "Id")
+                        .HasDatabaseName("ix_activity_logs_target_user_id_id");
+
+                    b.HasIndex("TaskId", "Id")
+                        .HasDatabaseName("ix_activity_logs_task_id_id");
+
+                    b.ToTable("activity_logs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_activity_logs_action", "action IN ('TaskCreated', 'TaskCopied', 'TaskRenamed', 'DescriptionChanged', 'PriorityChanged', 'CategoryChanged', 'StatusChanged', 'DeadlineChanged', 'Assigned', 'Unassigned', 'TaskDeleted', 'SubtaskAdded', 'SubtaskCompleted', 'SubtaskReopened', 'SubtaskDeleted', 'CommentAdded', 'CommentDeleted', 'SubmittedForReview', 'Approved', 'ReturnedForRevision', 'ProjectRenamed', 'MemberAdded', 'MemberRemoved', 'MemberLeft', 'RoleChanged', 'OwnershipTransferred')");
+                        });
                 });
 
             modelBuilder.Entity("SoftwareEngineering.DAL.Entities.Category", b =>
@@ -350,12 +394,36 @@ namespace SoftwareEngineering.DAL.Migrations
 
             modelBuilder.Entity("SoftwareEngineering.DAL.Entities.ActivityLog", b =>
                 {
+                    b.HasOne("SoftwareEngineering.DAL.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_activity_logs_users_actor_id");
+
+                    b.HasOne("SoftwareEngineering.DAL.Entities.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_activity_logs_projects_project_id");
+
+                    b.HasOne("SoftwareEngineering.DAL.Entities.User", "TargetUser")
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_activity_logs_users_target_user_id");
+
                     b.HasOne("SoftwareEngineering.DAL.Entities.TaskItem", "Task")
                         .WithMany("ActivityLogs")
                         .HasForeignKey("TaskId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_activity_logs_tasks_task_id");
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Project");
+
+                    b.Navigation("TargetUser");
 
                     b.Navigation("Task");
                 });

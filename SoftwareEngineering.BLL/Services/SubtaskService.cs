@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -14,9 +15,12 @@ public class SubtaskService : BaseService, ISubtaskService
     private readonly ISubtaskRepository subtaskRepository;
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
+    private readonly IActivityRecorder activity;
 
-    public SubtaskService(ISubtaskRepository subtaskRepository, ITaskRepository taskRepository, IProjectRepository projectRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public SubtaskService(ISubtaskRepository subtaskRepository, ITaskRepository taskRepository, IProjectRepository projectRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.subtaskRepository = subtaskRepository;
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
@@ -74,6 +78,7 @@ public class SubtaskService : BaseService, ISubtaskService
 
         await this.subtaskRepository.AddAsync(subtask);
         this.Logger.Information("Користувач {UserId} створив підзадачу {SubtaskId} для завдання {TaskId}", currentUserId, subtask.Id, taskId);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.SubtaskAdded, currentUserId) with { NewValue = subtask.Title });
 
         return Result.Ok(ToModel(subtask));
     }
@@ -109,6 +114,11 @@ public class SubtaskService : BaseService, ISubtaskService
             currentUserId,
             subtaskId,
             isCompleted);
+        await this.activity.RecordAsync(
+            ActivityEvent.ForTask(access.Task!, isCompleted ? ActivityAction.SubtaskCompleted : ActivityAction.SubtaskReopened, currentUserId) with
+            {
+                NewValue = subtask.Title,
+            });
 
         return Result.Ok(ToModel(subtask));
     }
@@ -134,6 +144,7 @@ public class SubtaskService : BaseService, ISubtaskService
 
         await this.subtaskRepository.DeleteAsync(subtaskId);
         this.Logger.Information("Користувач {UserId} видалив підзадачу {SubtaskId}", currentUserId, subtaskId);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.SubtaskDeleted, currentUserId) with { OldValue = subtask.Title });
 
         return Result.Ok();
     }
@@ -173,10 +184,12 @@ public class SubtaskService : BaseService, ISubtaskService
             CanView: role != null || isTaskOwner || isAssignee,
             CanEdit: ProjectPermissions.CanCreateTasks(role) || isTaskOwner || isAssignee,
             CanManage: ProjectPermissions.IsManager(role) || isTaskOwner,
-            Error: null);
+            Error: null,
+            Task: task);
     }
 
-    private sealed record TaskAccess(bool CanView, bool CanEdit, bool CanManage, Error? Error)
+    // Task — саме завдання (для запису в історію змін), щоб не читати його з БД вдруге
+    private sealed record TaskAccess(bool CanView, bool CanEdit, bool CanManage, Error? Error, TaskItem? Task = null)
     {
         public static TaskAccess Failed(ErrorType type, string message) => new(false, false, false, new Error(type, message));
     }

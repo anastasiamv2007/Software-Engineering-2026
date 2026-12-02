@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -13,9 +14,12 @@ public class ProjectService : BaseService, IProjectService
     private const int MaxNameLength = 150;
 
     private readonly IProjectRepository projectRepository;
+    private readonly IActivityRecorder activity;
 
-    public ProjectService(IProjectRepository projectRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public ProjectService(IProjectRepository projectRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.projectRepository = projectRepository;
     }
 
@@ -104,10 +108,15 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.Duplicate, "Проєкт з такою назвою вже існує.");
         }
 
+        var oldName = project.Name;
         project.Name = trimmedName;
         await this.projectRepository.UpdateAsync(project);
 
         this.Logger.Information("Оновлено проєкт {ProjectId}: нова назва {ProjectName}", model.Id, trimmedName);
+        if (oldName != trimmedName)
+        {
+            await this.activity.RecordAsync(new ActivityEvent(project.Id, ActivityAction.ProjectRenamed, currentUserId) { OldValue = oldName, NewValue = trimmedName });
+        }
         return Result.Ok();
     }
 

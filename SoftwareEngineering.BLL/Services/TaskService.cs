@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -21,12 +22,19 @@ public class TaskService : BaseService, ITaskService
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
     private readonly ICategoryRepository categoryRepository;
+    private readonly IActivityRecorder activity;
 
-    public TaskService(ITaskRepository taskRepository, IProjectRepository projectRepository, ICategoryRepository categoryRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public TaskService(
+        ITaskRepository taskRepository,
+        IProjectRepository projectRepository,
+        ICategoryRepository categoryRepository,
+        IActivityRecorder? activity = null)
     {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.categoryRepository = categoryRepository;
+        this.activity = activity ?? NoActivityRecorder.Instance;
     }
 
     public async Task<Result<IReadOnlyList<TaskModel>>> GetAllAsync()
@@ -199,6 +207,7 @@ public class TaskService : BaseService, ITaskService
 
         var entity = BuildEntity(model);
         await this.taskRepository.AddAsync(entity, NextTaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.TaskCreated, model.OwnerId));
 
         this.Logger.Information(
             "Користувач {UserId} створив завдання {TaskId} ({TaskCode}) у проєкті {ProjectId}",
@@ -259,6 +268,15 @@ public class TaskService : BaseService, ITaskService
             return this.Fail<TaskModel>(ErrorType.NotFound, CategoryNotFoundMessage);
         }
 
+        var before = new TaskItem
+        {
+            Title = entity.Title,
+            Description = entity.Description,
+            Deadline = entity.Deadline,
+            Priority = entity.Priority,
+            CategoryId = entity.CategoryId,
+        };
+
         entity.Title = model.Title.Trim();
         entity.Description = model.Description;
         entity.Deadline = newDeadline;
@@ -267,6 +285,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.UpdateAsync(entity);
         this.Logger.Information("Користувач {UserId} відредагував завдання {TaskId}", currentUserId, entity.Id);
+        await this.RecordEditAsync(before, entity, currentUserId);
 
         return Result.Ok(ToModel(entity));
     }
@@ -296,6 +315,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.DeleteAsync(entity);
         this.Logger.Information("Користувач {UserId} видалив завдання {TaskId} ({TaskCode})", currentUserId, entity.Id, entity.TaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForDeletedTask(entity, currentUserId));
 
         return Result.Ok(ToModel(entity));
     }
@@ -320,6 +340,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.DeleteAsync(taskId);
         this.Logger.Information("Користувач {UserId} видалив спільне завдання {TaskId}", currentUserId, taskId);
+        await this.activity.RecordAsync(ActivityEvent.ForDeletedTask(task, currentUserId));
 
         return Result.Ok();
     }
@@ -363,6 +384,11 @@ public class TaskService : BaseService, ITaskService
             taskId,
             oldDeadline,
             entity.Deadline);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.DeadlineChanged, currentUserId) with
+        {
+            OldValue = ActivityEvent.FormatDate(oldDeadline),
+            NewValue = ActivityEvent.FormatDate(entity.Deadline),
+        });
 
         return Result.Ok(ToModel(entity));
     }
@@ -407,6 +433,11 @@ public class TaskService : BaseService, ITaskService
             taskId,
             oldStatus,
             newStatus);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.StatusChanged, currentUserId) with
+        {
+            OldValue = oldStatus.ToString(),
+            NewValue = newStatus.ToString(),
+        });
 
         return Result.Ok(ToModel(entity));
     }
@@ -445,8 +476,15 @@ public class TaskService : BaseService, ITaskService
             return Result.Ok(ToModel(entity));
         }
 
+        var previousAssigneeId = entity.AssigneeId;
         entity.AssigneeId = assigneeId;
         await this.taskRepository.UpdateAsync(entity);
+
+        // «Кого стосується» — новий виконавець (його сповіщатимемо), а при знятті — той, кого зняли
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, assigneeId.HasValue ? ActivityAction.Assigned : ActivityAction.Unassigned, currentUserId) with
+        {
+            TargetUserId = assigneeId ?? previousAssigneeId,
+        });
 
         if (assigneeId.HasValue)
         {
@@ -564,6 +602,10 @@ public class TaskService : BaseService, ITaskService
 
         // Завдання і його підзадачі записуються одним SaveChanges — або все, або нічого
         await this.taskRepository.AddAsync(copy, NextTaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(copy, ActivityAction.TaskCopied, currentUserId) with
+        {
+            OldValue = ActivityEvent.DescribeTask(source),
+        });
 
         this.Logger.Information(
             "Користувач {UserId} скопіював завдання {SourceTaskId} → {NewTaskId} ({TaskCode}), підзадач: {SubtaskCount}",
@@ -590,6 +632,59 @@ public class TaskService : BaseService, ITaskService
             .Max();
 
         return $"{TaskCodePrefix}{maxNumber + 1}";
+    }
+
+    /// <summary>
+    /// Одне редагування може змінити кілька полів — кожне стає окремою подією історії.
+    /// Текст опису в історію не пишемо (він може бути довгим), лише сам факт зміни.
+    /// </summary>
+    private async Task RecordEditAsync(TaskItem before, TaskItem after, Guid actorId)
+    {
+        if (before.Title != after.Title)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.TaskRenamed, actorId) with
+            {
+                OldValue = before.Title,
+                NewValue = after.Title,
+            });
+        }
+
+        if ((before.Description ?? string.Empty) != (after.Description ?? string.Empty))
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.DescriptionChanged, actorId));
+        }
+
+        if (before.Deadline != after.Deadline)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.DeadlineChanged, actorId) with
+            {
+                OldValue = ActivityEvent.FormatDate(before.Deadline),
+                NewValue = ActivityEvent.FormatDate(after.Deadline),
+            });
+        }
+
+        if (before.Priority != after.Priority)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.PriorityChanged, actorId) with
+            {
+                OldValue = before.Priority.ToString(),
+                NewValue = after.Priority.ToString(),
+            });
+        }
+
+        if (before.CategoryId != after.CategoryId)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.CategoryChanged, actorId) with
+            {
+                OldValue = await this.CategoryNameAsync(before.CategoryId),
+                NewValue = await this.CategoryNameAsync(after.CategoryId),
+            });
+        }
+    }
+
+    private async Task<string?> CategoryNameAsync(int? categoryId)
+    {
+        return categoryId.HasValue ? (await this.categoryRepository.GetByIdAsync(categoryId.Value))?.Name : null;
     }
 
     private static bool CanManage(TaskItem task, Guid userId, ProjectRole? role)

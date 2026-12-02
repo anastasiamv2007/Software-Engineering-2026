@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -14,9 +15,12 @@ public class CommentService : BaseService, ICommentService
     private readonly ICommentRepository commentRepository;
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
+    private readonly IActivityRecorder activity;
 
-    public CommentService(ICommentRepository commentRepository, ITaskRepository taskRepository, IProjectRepository projectRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public CommentService(ICommentRepository commentRepository, ITaskRepository taskRepository, IProjectRepository projectRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.commentRepository = commentRepository;
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
@@ -86,6 +90,7 @@ public class CommentService : BaseService, ICommentService
 
         await this.commentRepository.AddAsync(comment);
         this.Logger.Information("Користувач {UserId} прокоментував завдання {TaskId} (коментар {CommentId})", currentUserId, taskId, comment.Id);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.CommentAdded, currentUserId) with { NewValue = comment.Content });
 
         return Result.Ok(ToModel(comment, null, access.Role, currentUserId, access.IsProjectOwner));
     }
@@ -116,6 +121,7 @@ public class CommentService : BaseService, ICommentService
 
         await this.commentRepository.DeleteAsync(commentId);
         this.Logger.Information("Користувач {UserId} видалив коментар {CommentId} завдання {TaskId}", currentUserId, commentId, comment.TaskId);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.CommentDeleted, currentUserId) with { TargetUserId = comment.AuthorId });
 
         return Result.Ok();
     }
@@ -155,10 +161,11 @@ public class CommentService : BaseService, ICommentService
         var canParticipate = role != null || task.OwnerId == userId || task.AssigneeId == userId;
 
         // Чужі коментарі видаляють керівники проєкту: власник і співвласники
-        return new TaskAccess(task.ProjectId, role, canParticipate, ProjectPermissions.IsManager(role), null);
+        return new TaskAccess(task.ProjectId, role, canParticipate, ProjectPermissions.IsManager(role), null, task);
     }
 
-    private sealed record TaskAccess(Guid ProjectId, ProjectRole? Role, bool CanParticipate, bool IsProjectOwner, Error? Error)
+    // Task — саме завдання (для запису в історію змін), щоб не читати його з БД вдруге
+    private sealed record TaskAccess(Guid ProjectId, ProjectRole? Role, bool CanParticipate, bool IsProjectOwner, Error? Error, TaskItem? Task = null)
     {
         public static TaskAccess Failed(ErrorType type, string message) => new(Guid.Empty, null, false, false, new Error(type, message));
     }
