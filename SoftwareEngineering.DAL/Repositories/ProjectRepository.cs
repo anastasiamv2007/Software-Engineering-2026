@@ -201,13 +201,13 @@ public class ProjectRepository : IProjectRepository
 
         newOwnerMember.Role = ProjectRole.Owner;
 
-        // 3. У project_members старий власник стає CoExecutor
+        // 3. У project_members старий власник стає співвласником (лишається в керівництві, як ватажок у CoC)
         var oldOwnerMember = await context.ProjectMembers
             .FirstOrDefaultAsync(m => m.ProjectId == projectId && m.UserId == oldOwnerId);
 
         if (oldOwnerMember != null)
         {
-            oldOwnerMember.Role = ProjectRole.CoExecutor;
+            oldOwnerMember.Role = ProjectRole.CoOwner;
         }
         else
         {
@@ -215,7 +215,7 @@ public class ProjectRepository : IProjectRepository
             {
                 ProjectId = projectId,
                 UserId = oldOwnerId,
-                Role = ProjectRole.CoExecutor
+                Role = ProjectRole.CoOwner
             });
         }
 

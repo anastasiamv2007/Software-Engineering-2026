@@ -195,6 +195,7 @@ public class ProjectServiceTests
         this.repositoryMock
             .Setup(repo => repo.GetByIdAsync(projectId))
             .ReturnsAsync(existingEntity);
+        this.repositoryMock.Setup(repo => repo.GetMemberRoleAsync(projectId, ownerId)).ReturnsAsync(ProjectRole.Owner);
 
         var service = this.CreateService();
 
@@ -246,6 +247,7 @@ public class ProjectServiceTests
         var ownerId = Guid.NewGuid();
         var project = new Project { Id = Guid.NewGuid(), Name = "Мій", OwnerId = ownerId };
         this.repositoryMock.Setup(repo => repo.GetByIdAsync(project.Id)).ReturnsAsync(project);
+        this.repositoryMock.Setup(repo => repo.GetMemberRoleAsync(project.Id, ownerId)).ReturnsAsync(ProjectRole.Owner);
         this.repositoryMock
             .Setup(repo => repo.FindByNameAsync("Чужий"))
             .ReturnsAsync(new Project { Id = Guid.NewGuid(), Name = "Чужий" });
@@ -266,6 +268,7 @@ public class ProjectServiceTests
         var ownerId = Guid.NewGuid();
         var project = new Project { Id = Guid.NewGuid(), Name = "Мій", OwnerId = ownerId };
         this.repositoryMock.Setup(repo => repo.GetByIdAsync(project.Id)).ReturnsAsync(project);
+        this.repositoryMock.Setup(repo => repo.GetMemberRoleAsync(project.Id, ownerId)).ReturnsAsync(ProjectRole.Owner);
         this.repositoryMock.Setup(repo => repo.FindByNameAsync("Мій")).ReturnsAsync(project);
         var service = this.CreateService();
 

@@ -173,7 +173,7 @@ public class TaskService : BaseService, ITaskService
             CommentsCount = entity.Comments.Count,
             Members = members,
             CurrentUserRole = role,
-            CanEdit = role is ProjectRole.Owner or ProjectRole.CoExecutor || entity.OwnerId == currentUserId,
+            CanEdit = ProjectPermissions.CanCreateTasks(role) || entity.OwnerId == currentUserId,
             CanDeleteOrChangeDeadline = CanManage(entity, currentUserId, role),
         });
     }
@@ -189,7 +189,7 @@ public class TaskService : BaseService, ITaskService
         var role = await this.projectRepository.GetMemberRoleAsync(model.ProjectId, model.OwnerId);
         if (!ProjectPermissions.CanCreateTasks(role))
         {
-            return this.Fail<TaskModel>(ErrorType.Forbidden, "Створювати завдання можуть лише власник проєкту та співвиконавці.");
+            return this.Fail<TaskModel>(ErrorType.Forbidden, "Створювати завдання можуть лише власник, співвласники та співвиконавці проєкту.");
         }
 
         if (!await this.CategoryExistsAsync(model.CategoryId))
@@ -243,7 +243,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (entity.OwnerId != currentUserId && role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (entity.OwnerId != currentUserId && !ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Редагувати завдання можуть лише власник проєкту та співвиконавці.");
         }
@@ -387,7 +387,7 @@ public class TaskService : BaseService, ITaskService
 
         // Статус, як і інші поля, змінюють учасники проєкту; призначений виконавець — також
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (entity.AssigneeId != currentUserId && entity.OwnerId != currentUserId && role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (entity.AssigneeId != currentUserId && entity.OwnerId != currentUserId && !ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Оновлювати прогрес можуть лише учасники проєкту.");
         }
@@ -430,7 +430,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Призначати виконавця можуть лише власник проєкту та співвиконавці.");
         }
@@ -474,7 +474,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<IReadOnlyList<AssigneeOptionModel>>(
                 ErrorType.Forbidden,
@@ -532,7 +532,7 @@ public class TaskService : BaseService, ITaskService
 
         // Права ті самі, що на створення: копія — це нове завдання в тому ж проєкті
         var role = await this.projectRepository.GetMemberRoleAsync(source.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Копіювати завдання можуть лише власник проєкту та співвиконавці.");
         }
@@ -594,7 +594,8 @@ public class TaskService : BaseService, ITaskService
 
     private static bool CanManage(TaskItem task, Guid userId, ProjectRole? role)
     {
-        return task.OwnerId == userId || role == ProjectRole.Owner;
+        // Автор завдання або керівник проєкту (власник чи співвласник)
+        return task.OwnerId == userId || ProjectPermissions.IsManager(role);
     }
 
     /// <summary>

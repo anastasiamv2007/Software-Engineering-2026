@@ -74,21 +74,13 @@ public partial class ProjectsView : UserControl
             TxtTasksCount.Text = selected.TasksCount.ToString();
             TxtCreatedAt.Text = selected.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
 
-            // Редагувати, видаляти проєкт і додавати співвиконавців може лише власник
-            var isOwner = selected.OwnerId == (_userSession.CurrentUser?.Id ?? Guid.Empty);
-            var ownerOnly = isOwner ? Visibility.Visible : Visibility.Collapsed;
-
-            TxtProjectName.IsReadOnly = !isOwner;
-            BtnLeaveProject.Visibility = Visibility.Visible;
-            BtnTransferOwnership.Visibility = ownerOnly;
-            BtnSave.Visibility = ownerOnly;
-            BtnDelete.Visibility = ownerOnly;
-            CoExecutorPanel.Visibility = ownerOnly;
+            // Поки не відомо, яка в нас роль у проєкті, кнопки керування сховані; роль приходить зі списку учасників
+            ApplyProjectPermissions(null);
             TxtCoExecutorEmail.Text = string.Empty;
             MembersPanel.Visibility = Visibility.Visible;
 
             DetailsPanel.Visibility = Visibility.Visible;
-            await LoadMembersAsync(selected.Id, isOwner);
+            await LoadMembersAsync(selected.Id);
         }
     }
 
@@ -192,18 +184,38 @@ public partial class ProjectsView : UserControl
 
         MessageBox.Show($"Користувача {email} успішно додано до проєкту!", "Успіх", MessageBoxButton.OK, MessageBoxImage.Information);
         TxtCoExecutorEmail.Text = string.Empty;
-        await LoadMembersAsync(_selectedProject.Id, true);
+        await LoadMembersAsync(_selectedProject.Id);
     }
 
     private static string RoleText(ProjectRole role) => role switch
     {
         ProjectRole.Owner => "Власник",
+        ProjectRole.CoOwner => "Співвласник",
         ProjectRole.CoExecutor => "Співвиконавець",
         ProjectRole.Reviewer => "Читач",
         _ => role.ToString(),
     };
 
-    private async Task LoadMembersAsync(Guid projectId, bool isOwner)
+    /// <summary>
+    /// Що видно на вкладці, залежно від ролі: керівники (власник і співвласники) перейменовують проєкт і додають людей;
+    /// видалити проєкт і передати власність може лише власник; покинути проєкт — усі, крім власника.
+    /// </summary>
+    private void ApplyProjectPermissions(ProjectRole? role)
+    {
+        static Visibility VisibleIf(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+
+        var isManager = ProjectPermissions.IsManager(role);
+        var isOwner = ProjectPermissions.IsOwner(role);
+
+        TxtProjectName.IsReadOnly = !isManager;
+        BtnSave.Visibility = VisibleIf(isManager);
+        CoExecutorPanel.Visibility = VisibleIf(isManager);
+        BtnDelete.Visibility = VisibleIf(isOwner);
+        BtnTransferOwnership.Visibility = VisibleIf(isOwner);
+        BtnLeaveProject.Visibility = VisibleIf(ProjectPermissions.CanLeave(role));
+    }
+
+    private async Task LoadMembersAsync(Guid projectId)
     {
         var currentUserId = _userSession.CurrentUser?.Id ?? Guid.Empty;
         var result = await _projectMemberService.GetMembersAsync(projectId, currentUserId);
@@ -220,11 +232,16 @@ public partial class ProjectsView : UserControl
             return;
         }
 
-        MembersList.ItemsSource = result.Value!
+        // Наша роль у цьому проєкті — з того ж списку учасників
+        var members = result.Value!;
+        var myRole = members.FirstOrDefault(member => member.UserId == currentUserId)?.Role;
+        ApplyProjectPermissions(myRole);
+
+        MembersList.ItemsSource = members
             .Select(member =>
             {
-                // Власника не видаляють і не змінюють йому роль — для цього є «Передати власність»
-                var canManage = isOwner && member.Role != ProjectRole.Owner;
+                // Власника не чіпає ніхто; співвласник керує лише співвиконавцями й читачами; себе — ніхто
+                var canManage = member.UserId != currentUserId && ProjectPermissions.CanManageMember(myRole, member.Role);
                 return new MemberRow
                 {
                     UserId = member.UserId,
@@ -288,7 +305,7 @@ public partial class ProjectsView : UserControl
 
         // Список перечитуємо в будь-якому разі: учасника могли вже прибрати з іншого ПК
         result.ShowIfFailed("Учасника не видалено");
-        await LoadMembersAsync(_selectedProject.Id, true);
+        await LoadMembersAsync(_selectedProject.Id);
         if (result.IsSuccess)
         {
             ProjectsChanged?.Invoke(this, EventArgs.Empty);
@@ -380,12 +397,14 @@ public partial class ProjectsView : UserControl
     private sealed record RoleOption(ProjectRole Role, string Title);
 
     /// <summary>
-    /// Рядок списку учасників: роль можна змінити у випадаючому списку (лише Owner).
+    /// Рядок списку учасників: роль можна змінити у випадаючому списку (власник або співвласник, за ProjectPermissions).
     /// </summary>
     private sealed class MemberRow
     {
+        // Власник і співвласник можуть видати ці три ролі (зокрема призначити співвласника)
         public static IReadOnlyList<RoleOption> AssignableRoles { get; } = new[]
         {
+            new RoleOption(ProjectRole.CoOwner, RoleText(ProjectRole.CoOwner)),
             new RoleOption(ProjectRole.CoExecutor, RoleText(ProjectRole.CoExecutor)),
             new RoleOption(ProjectRole.Reviewer, RoleText(ProjectRole.Reviewer)),
         };

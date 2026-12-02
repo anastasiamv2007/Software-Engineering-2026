@@ -111,7 +111,7 @@ public class CommentService : BaseService, ICommentService
 
         if (comment.AuthorId != currentUserId && !access.IsProjectOwner)
         {
-            return this.Fail(ErrorType.Forbidden, "Видалити коментар може лише його автор або власник проєкту.");
+            return this.Fail(ErrorType.Forbidden, "Видалити коментар може лише його автор, власник або співвласник проєкту.");
         }
 
         await this.commentRepository.DeleteAsync(commentId);
@@ -154,7 +154,8 @@ public class CommentService : BaseService, ICommentService
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, userId);
         var canParticipate = role != null || task.OwnerId == userId || task.AssigneeId == userId;
 
-        return new TaskAccess(task.ProjectId, role, canParticipate, role == ProjectRole.Owner, null);
+        // Чужі коментарі видаляють керівники проєкту: власник і співвласники
+        return new TaskAccess(task.ProjectId, role, canParticipate, ProjectPermissions.IsManager(role), null);
     }
 
     private sealed record TaskAccess(Guid ProjectId, ProjectRole? Role, bool CanParticipate, bool IsProjectOwner, Error? Error)

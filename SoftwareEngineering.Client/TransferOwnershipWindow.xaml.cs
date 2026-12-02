@@ -80,7 +80,7 @@ public partial class TransferOwnershipWindow : Window
 
         IsTransferred = true;
         MessageBox.Show(
-            $"Права власності успішно передано користувачу {selectedMember.FullName}. Тепер ваша роль у проєкті — співвиконавець.",
+            $"Права власності успішно передано користувачу {selectedMember.FullName}. Тепер ваша роль у проєкті — співвласник.",
             "Власність передано",
             MessageBoxButton.OK,
             MessageBoxImage.Information);

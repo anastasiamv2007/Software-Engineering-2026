@@ -129,7 +129,7 @@ public class SubtaskService : BaseService, ISubtaskService
 
         if (!access.CanManage)
         {
-            return this.Fail(ErrorType.Forbidden, "Видаляти підзадачі може лише автор завдання або власник проєкту.");
+            return this.Fail(ErrorType.Forbidden, "Видаляти підзадачі може лише автор завдання, власник або співвласник проєкту.");
         }
 
         await this.subtaskRepository.DeleteAsync(subtaskId);
@@ -171,8 +171,8 @@ public class SubtaskService : BaseService, ISubtaskService
 
         return new TaskAccess(
             CanView: role != null || isTaskOwner || isAssignee,
-            CanEdit: role is ProjectRole.Owner or ProjectRole.CoExecutor || isTaskOwner || isAssignee,
-            CanManage: role == ProjectRole.Owner || isTaskOwner,
+            CanEdit: ProjectPermissions.CanCreateTasks(role) || isTaskOwner || isAssignee,
+            CanManage: ProjectPermissions.IsManager(role) || isTaskOwner,
             Error: null);
     }
 

@@ -61,25 +61,40 @@ public class LeaveProjectTests
         _projectRepoMock.Verify(r => r.RemoveMemberAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
     }
 
+    // Співвласник виходить, як звичайний учасник: головний власник у проєкті лишається
     [Fact]
-    public async Task LeaveProjectAsync_WhenMultipleOwnersExist_AllowsOwnerToLeave()
+    public async Task LeaveProjectAsync_WhenCoOwner_RemovesMemberAndReturnsOk()
+    {
+        var projectId = Guid.NewGuid();
+        var coOwnerId = Guid.NewGuid();
+
+        _projectRepoMock.Setup(r => r.GetMemberRoleAsync(projectId, coOwnerId)).ReturnsAsync(ProjectRole.CoOwner);
+        _projectRepoMock.Setup(r => r.RemoveMemberAsync(projectId, coOwnerId)).ReturnsAsync(1);
+
+        var result = await _service.LeaveProjectAsync(projectId, coOwnerId);
+
+        Assert.True(result.IsSuccess);
+        _projectRepoMock.Verify(r => r.RemoveMemberAsync(projectId, coOwnerId), Times.Once);
+    }
+
+    // Головний власник не виходить навіть за наявності співвласників: інакше projects.owner_id лишився б на ньому
+    [Fact]
+    public async Task LeaveProjectAsync_WhenOwnerAndCoOwnersExist_StillReturnsValidation()
     {
         var projectId = Guid.NewGuid();
         var ownerId = Guid.NewGuid();
-        var secondOwnerId = Guid.NewGuid();
 
         _projectRepoMock.Setup(r => r.GetMemberRoleAsync(projectId, ownerId)).ReturnsAsync(ProjectRole.Owner);
         _projectRepoMock.Setup(r => r.GetMembersAsync(projectId)).ReturnsAsync(new List<ProjectMember>
         {
             new() { ProjectId = projectId, UserId = ownerId, Role = ProjectRole.Owner },
-            new() { ProjectId = projectId, UserId = secondOwnerId, Role = ProjectRole.Owner },
+            new() { ProjectId = projectId, UserId = Guid.NewGuid(), Role = ProjectRole.CoOwner },
         });
-        _projectRepoMock.Setup(r => r.RemoveMemberAsync(projectId, ownerId)).ReturnsAsync(1);
 
         var result = await _service.LeaveProjectAsync(projectId, ownerId);
 
-        Assert.True(result.IsSuccess);
-        _projectRepoMock.Verify(r => r.RemoveMemberAsync(projectId, ownerId), Times.Once);
+        Assert.Equal(ErrorType.Validation, result.Error!.Type);
+        _projectRepoMock.Verify(r => r.RemoveMemberAsync(It.IsAny<Guid>(), It.IsAny<Guid>()), Times.Never);
     }
 
     [Fact]

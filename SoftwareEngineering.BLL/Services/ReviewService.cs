@@ -42,10 +42,10 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        var canSubmit = role is ProjectRole.Owner or ProjectRole.CoExecutor || task.AssigneeId == currentUserId;
+        var canSubmit = ProjectPermissions.CanCreateTasks(role) || task.AssigneeId == currentUserId;
         if (!canSubmit)
         {
-            return this.Fail(ErrorType.Forbidden, "Лише співвиконавець або власник проєкту може відправити завдання на перевірку.");
+            return this.Fail(ErrorType.Forbidden, "Відправити на перевірку можуть власник, співвласники, співвиконавці або виконавець завдання.");
         }
 
         if (task.Status is not (TaskItemStatus.Todo or TaskItemStatus.InProgress or TaskItemStatus.NeedsRevision))
@@ -88,9 +88,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.Reviewer))
+        if (!ProjectPermissions.CanReview(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Лише власник проєкту або рецензент може прийняти завдання.");
+            return this.Fail(ErrorType.Forbidden, "Лише власник, співвласник або рецензент може прийняти завдання.");
         }
 
         if (task.Status != TaskItemStatus.InReview)
@@ -140,9 +140,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.Reviewer))
+        if (!ProjectPermissions.CanReview(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Лише власник проєкту або рецензент може повернути завдання на доопрацювання.");
+            return this.Fail(ErrorType.Forbidden, "Лише власник, співвласник або рецензент може повернути завдання на доопрацювання.");
         }
 
         if (task.Status != TaskItemStatus.InReview)
@@ -194,7 +194,7 @@ public class ReviewService : BaseService, IReviewService
                 roleByProject[task.ProjectId] = role;
             }
 
-            if (role is ProjectRole.Owner or ProjectRole.Reviewer)
+            if (ProjectPermissions.CanReview(role))
             {
                 queue.Add(new ReviewTaskItemModel
                 {

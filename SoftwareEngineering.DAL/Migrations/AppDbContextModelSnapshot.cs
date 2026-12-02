@@ -179,7 +179,10 @@ namespace SoftwareEngineering.DAL.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("ix_project_members_user_id");
 
-                    b.ToTable("project_members", (string)null);
+                    b.ToTable("project_members", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_project_members_role", "role IN ('Owner', 'CoOwner', 'CoExecutor', 'Reviewer')");
+                        });
                 });
 
             modelBuilder.Entity("SoftwareEngineering.DAL.Entities.Subtask", b =>

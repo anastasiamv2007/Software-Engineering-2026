@@ -88,9 +88,11 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.NotFound, "Проєкт не знайдено.");
         }
 
-        if (project.OwnerId != currentUserId)
+        // Перейменувати можуть керівники: власник і співвласники
+        var role = await this.projectRepository.GetMemberRoleAsync(project.Id, currentUserId);
+        if (!ProjectPermissions.IsManager(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Редагувати проєкт може лише його власник.");
+            return this.Fail(ErrorType.Forbidden, "Редагувати проєкт можуть лише власник і співвласники.");
         }
 
         var trimmedName = model.Name.Trim();
@@ -117,7 +119,7 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.NotFound, "Проєкт не знайдено.");
         }
 
-        // Видалення каскадно прибирає всі завдання проєкту, тому дозволено лише власнику
+        // Видалення каскадно прибирає всі завдання проєкту, тому дозволено лише головному власнику (не співвласникам)
         if (project.OwnerId != currentUserId)
         {
             return this.Fail(ErrorType.Forbidden, "Видалити проєкт може лише його власник.");

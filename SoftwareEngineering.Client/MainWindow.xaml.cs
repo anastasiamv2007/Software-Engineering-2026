@@ -668,7 +668,7 @@ namespace SoftwareEngineering.Client
             DetailsEditButton.IsEnabled = details.CanEdit;
 
             // Копіювати, як і створювати, можуть лише власник проєкту та співвиконавці
-            DetailsCopyButton.IsEnabled = details.CurrentUserRole is ProjectRole.Owner or ProjectRole.CoExecutor;
+            DetailsCopyButton.IsEnabled = ProjectPermissions.CanCreateTasks(details.CurrentUserRole);
 
             // Ті самі права, що перевіряє SubtaskService: відмічати може і виконавець, видаляти — автор завдання або власник проєкту
             detailsTaskId = task.Id;
@@ -680,7 +680,7 @@ namespace SoftwareEngineering.Client
             NewCommentTextBox.Clear();
 
             var canSubmitForReview =
-                (details.CurrentUserRole is ProjectRole.Owner or ProjectRole.CoExecutor || task.AssigneeId == CurrentUserId) &&
+                (ProjectPermissions.CanCreateTasks(details.CurrentUserRole) || task.AssigneeId == CurrentUserId) &&
                 task.Status is TaskItemStatus.Todo or TaskItemStatus.InProgress or TaskItemStatus.NeedsRevision;
 
             DetailsSubmitReviewButton.Visibility = canSubmitForReview ? Visibility.Visible : Visibility.Collapsed;
@@ -754,6 +754,7 @@ namespace SoftwareEngineering.Client
         private static string RoleText(ProjectRole role) => role switch
         {
             ProjectRole.Owner => "Власник",
+            ProjectRole.CoOwner => "Співвласник",
             ProjectRole.CoExecutor => "Співвиконавець",
             ProjectRole.Reviewer => "Читач",
             _ => role.ToString(),
