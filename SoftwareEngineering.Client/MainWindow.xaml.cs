@@ -4,6 +4,7 @@ using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.BLL.Services;
 using SoftwareEngineering.DAL.Enums;
+using SoftwareEngineering.ViewModels.Activity;
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
@@ -31,6 +32,7 @@ namespace SoftwareEngineering.Client
         private CategoryModel? selectedCategory;
         private string selectedCategoryColor = CategoryPalette[0];
         private readonly IStatisticsService statisticsService;
+        private readonly ActivityViewModel activityViewModel;
 
 
         private static readonly string[] CategoryPalette =
@@ -38,7 +40,7 @@ namespace SoftwareEngineering.Client
             "#3B82F6", "#EC4899", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444", "#06B6D4", "#6366F1",
         };
 
-        public MainWindow(ITaskService taskService, IProjectService projectService, IUserSession userSession, ICategoryService categoryService, ISubtaskService subtaskService, ICommentService commentService, IStatisticsService statisticsService, IReviewService reviewService, IAuthService authService, IActivityLogService activityLogService)
+        public MainWindow(ITaskService taskService, IProjectService projectService, IUserSession userSession, ICategoryService categoryService, ISubtaskService subtaskService, ICommentService commentService, IStatisticsService statisticsService, IReviewService reviewService, IAuthService authService, IActivityLogService activityLogService, ActivityViewModel activityViewModel)
         {
             InitializeComponent();
             this.taskService = taskService ?? throw new ArgumentNullException(nameof(taskService));
@@ -51,6 +53,11 @@ namespace SoftwareEngineering.Client
             this.authService = authService ?? throw new ArgumentNullException(nameof(authService));
             this.activityLogService = activityLogService ?? throw new ArgumentNullException(nameof(activityLogService));
             this.statisticsService = statisticsService ?? throw new ArgumentNullException(nameof(statisticsService));
+            this.activityViewModel = activityViewModel ?? throw new ArgumentNullException(nameof(activityViewModel));
+
+            // MVVM: сторінка «Активності» бере дані з ViewModel через Binding; вікно лише відкриває завдання на її прохання
+            Page_Activity.DataContext = activityViewModel;
+            activityViewModel.TaskOpenRequested += async (_, taskId) => await OpenTaskDetailsAsync(taskId);
 
             BuildCategoryPalette();
             StartCategoryCreateMode();
@@ -345,7 +352,7 @@ namespace SoftwareEngineering.Client
 
             if (page == "Activity")
             {
-                await LoadActivityPageAsync();
+                await activityViewModel.LoadAsync();
             }
 
             if (page == "MyWork")
@@ -1949,12 +1956,6 @@ namespace SoftwareEngineering.Client
 
         // ---------- Історія змін (№12) ----------
 
-        private const int ActivityPageSize = 50;
-
-        private readonly List<ActivityRow> activityRows = new();
-
-        private bool activityFilterLoading;
-
         private async Task LoadTaskHistoryAsync()
         {
             if (detailsTaskId is not { } taskId)
@@ -1972,117 +1973,7 @@ namespace SoftwareEngineering.Client
 
             var entries = result.Value!;
             DetailsHistoryText.Text = entries.Count == 0 ? "Історія змін (поки порожня)" : $"Історія змін ({entries.Count})";
-            DetailsHistoryList.ItemsSource = entries.Select(ToActivityRow).ToList();
+            DetailsHistoryList.ItemsSource = entries.Select(ActivityItem.From).ToList();
         }
-
-        private async Task LoadActivityPageAsync()
-        {
-            await LoadActivityFilterAsync();
-            await LoadActivityFeedAsync(reset: true);
-        }
-
-        // Фільтр «Усі проєкти» + проєкти користувача; вибір зберігається між відкриттями вкладки
-        private async Task LoadActivityFilterAsync()
-        {
-            var previous = (ActivityProjectFilter.SelectedItem as ProjectModel)?.Id;
-            var result = await projectService.GetUserProjectsAsync(CurrentUserId);
-            if (result.ShowIfFailed("Не вдалося завантажити проєкти"))
-            {
-                return;
-            }
-
-            var options = new List<ProjectModel> { new() { Id = Guid.Empty, Name = "Усі проєкти" } };
-            options.AddRange(result.Value!);
-
-            activityFilterLoading = true;
-            ActivityProjectFilter.ItemsSource = options;
-            ActivityProjectFilter.SelectedItem = options.FirstOrDefault(project => project.Id == previous) ?? options[0];
-            activityFilterLoading = false;
-        }
-
-        // reset: true — з початку (нові зверху); false — «Показати ще», старіші за вже показані
-        private async Task LoadActivityFeedAsync(bool reset)
-        {
-            var projectId = ActivityProjectFilter.SelectedItem is ProjectModel { Id: var id } && id != Guid.Empty ? id : (Guid?)null;
-            long? beforeId = reset || activityRows.Count == 0 ? null : activityRows[^1].Id;
-
-            var result = await activityLogService.GetFeedAsync(CurrentUserId, projectId, beforeId, ActivityPageSize);
-            if (result.ShowIfFailed("Не вдалося завантажити активності"))
-            {
-                return;
-            }
-
-            if (reset)
-            {
-                activityRows.Clear();
-            }
-
-            var page = result.Value!;
-            activityRows.AddRange(page.Select(ToActivityRow));
-
-            ActivityFeedList.ItemsSource = null;
-            ActivityFeedList.ItemsSource = activityRows;
-            ActivityEmptyText.Visibility = activityRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            // Повна порція — можливо, є ще старіші події
-            ActivityMoreButton.Visibility = page.Count == ActivityPageSize ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private async void ActivityProjectFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!activityFilterLoading)
-            {
-                await LoadActivityFeedAsync(reset: true);
-            }
-        }
-
-        private async void RefreshActivity_Click(object sender, RoutedEventArgs e)
-        {
-            using (UiBusy.Disable(RefreshActivityButton))
-            {
-                await LoadActivityPageAsync();
-            }
-        }
-
-        private async void ActivityMore_Click(object sender, RoutedEventArgs e)
-        {
-            using (UiBusy.Disable(ActivityMoreButton))
-            {
-                await LoadActivityFeedAsync(reset: false);
-            }
-        }
-
-        private async void ActivityFeedList_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
-        {
-            if (ActivityFeedList.SelectedItem is not ActivityRow row)
-            {
-                return;
-            }
-
-            // Подія про проєкт або про вже видалене завдання — відкривати нічого
-            if (row.TaskId is not { } taskId)
-            {
-                MessageBox.Show("Ця подія не прив'язана до наявного завдання (воно видалене або це подія проєкту).",
-                    "Активності", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            await OpenTaskDetailsAsync(taskId);
-        }
-
-        private static ActivityRow ToActivityRow(ActivityEntryModel entry)
-        {
-            var where = string.Join(" · ", new[] { entry.ProjectName, entry.TaskTitle }.Where(part => !string.IsNullOrWhiteSpace(part)));
-            return new ActivityRow(
-                entry.Id,
-                entry.TaskId,
-                entry.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
-                entry.ActorName,
-                entry.Text,
-                where);
-        }
-
-        // Рядок історії: усе вже відформатовано для показу
-        private sealed record ActivityRow(long Id, Guid? TaskId, string When, string Actor, string Text, string Where);
     }
 }

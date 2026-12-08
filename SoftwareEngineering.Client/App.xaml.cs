@@ -3,6 +3,8 @@ using Serilog;
 using SoftwareEngineering.BLL;
 using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Services;
+using SoftwareEngineering.ViewModels.Activity;
+using SoftwareEngineering.ViewModels.Services;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -58,6 +60,10 @@ public partial class App : Application
 
         services.AddSingleton<UserSession>();
         services.AddSingleton<IUserSession>(sp => sp.GetRequiredService<UserSession>());
+
+        // MVVM: ViewModel отримують сервіси через DI так само, як вікна; повідомлення — через IDialogService
+        services.AddSingleton<IDialogService, DialogService>();
+        services.AddTransient<ActivityViewModel>();
 
         // Реєстрація вікон
         services.AddTransient<LoginWindow>();
