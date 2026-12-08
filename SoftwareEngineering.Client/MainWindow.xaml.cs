@@ -58,10 +58,6 @@ namespace SoftwareEngineering.Client
             // Поточний користувач береться із сесії, а не вводиться вручну
             UserNameText.Text = userSession.CurrentUser?.FullName ?? "Користувач";
             UserInitialsText.Text = GetInitials(userSession.CurrentUser?.FullName);
-            ProgUserIdTextBox.Text = CurrentUserId.ToString();
-            ProgUserIdTextBox.IsReadOnly = true;
-            DelUserIdTextBox.Text = CurrentUserId.ToString();
-            DelUserIdTextBox.IsReadOnly = true;
 
             DeadlineDatePicker.SelectedDate = DateTime.Now.AddDays(1);
 
@@ -531,11 +527,12 @@ namespace SoftwareEngineering.Client
             StatDone.Text = stats.Completed.ToString();
             StatOverdue.Text = stats.Overdue.ToString();
 
-            AnTotal.Text = $"Загальна кількість завдань: {stats.Total}";
-            AnDone.Text = $"Виконано: {stats.Completed}";
-            AnActive.Text = $"Невиконано: {stats.Active}";
-            AnOverdue.Text = $"Протерміновано: {stats.Overdue}";
+            AnTotal.Text = stats.Total.ToString();
+            AnDone.Text = stats.Completed.ToString();
+            AnActive.Text = stats.Active.ToString();
+            AnOverdue.Text = stats.Overdue.ToString();
             AnProgress.Value = stats.CompletedPercent;
+            AnProgressText.Text = $"Виконано завдань: {stats.CompletedPercent:0}%";
 
 
             UpcomingList.ItemsSource = allTasks
@@ -553,11 +550,7 @@ namespace SoftwareEngineering.Client
 
         private async void CreateButton_Click(object sender, RoutedEventArgs e)
         {
-            var priority = TaskPriority.Medium;
-            if (PriorityComboBox.SelectedItem is ComboBoxItem { Tag: TaskPriority parsed })
-            {
-                priority = parsed;
-            }
+            var priority = GetSelectedPriority(PriorityOptions);
 
             // Проєкт тільки зі списку: створювати проєкт «на льоту» з назви більше не можна
             if (ProjectComboBox.SelectedItem is not ProjectModel project)
@@ -711,15 +704,22 @@ namespace SoftwareEngineering.Client
         }
 
         // Кольори беремо як посилання на ресурси теми: при перемиканні теми бейдж перефарбується сам
+        // Стилі й токени дизайну (Themes/Controls.xaml) для елементів, що створюються в коді, а не в розмітці
+        private static Style AppStyle(string key) => (Style)Application.Current.FindResource(key);
+
+        private static double FontToken(string name) => (double)Application.Current.FindResource($"FontSize.{name}");
+
+        private static CornerRadius RadiusToken(string name) => (CornerRadius)Application.Current.FindResource($"Radius.{name}");
+
         private static Border CreateBadge(string text, string backgroundKey, string foregroundKey)
         {
-            var label = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold };
+            // Та сама «пігулка», що в таблицях і списках: стилі Pill / PillText зі спільного словника
+            var label = new TextBlock { Text = text, Style = AppStyle("PillText") };
             label.SetResourceReference(TextBlock.ForegroundProperty, foregroundKey);
 
             var badge = new Border
             {
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 3, 10, 3),
+                Style = AppStyle("Pill"),
                 Margin = new Thickness(0, 0, 8, 4),
                 Child = label,
             };
@@ -732,11 +732,10 @@ namespace SoftwareEngineering.Client
         {
             return new Border
             {
+                Style = AppStyle("Pill"),
                 Background = ToBrush(colorHex),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 3, 10, 3),
                 Margin = new Thickness(0, 0, 8, 4),
-                Child = new TextBlock { Text = text, Foreground = Brushes.White, FontSize = 12, FontWeight = FontWeights.SemiBold },
+                Child = new TextBlock { Text = text, Style = AppStyle("PillText"), Foreground = Brushes.White },
             };
         }
 
@@ -767,25 +766,6 @@ namespace SoftwareEngineering.Client
             _ => role.ToString(),
         };
 
-        private async void EditTaskMenuItem_Click(object sender, RoutedEventArgs e)
-        {
-            if (TasksDataGrid.SelectedItem is TaskModel selectedTask)
-            {
-                var editWindow = new EditTaskWindow(taskService, selectedTask, CurrentUserId)
-                {
-                    Owner = this
-                };
-
-                if (editWindow.ShowDialog() == true)
-                {
-                    await LoadTasksAsync();
-                }
-            }
-            else
-            {
-                MessageBox.Show("Виберіть завдання для редагування.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-        }
 
         private async void GoToEdit_Click(object sender, RoutedEventArgs e)
         {
@@ -797,14 +777,7 @@ namespace SoftwareEngineering.Client
                 EditDescriptionTextBox.Text = selected.Description;
                 EditDeadlineDatePicker.SelectedDate = selected.Deadline;
 
-                foreach (ComboBoxItem item in EditPriorityComboBox.Items)
-                {
-                    if (item.Tag is TaskPriority priority && priority == selected.Priority)
-                    {
-                        EditPriorityComboBox.SelectedItem = item;
-                        break;
-                    }
-                }
+                SelectPriority(EditPriorityOptions, selected.Priority);
 
                 SelectCategory(EditCategoryComboBox, selected.CategoryId);
                 await LoadAssigneeChoicesAsync(selected);
@@ -823,12 +796,7 @@ namespace SoftwareEngineering.Client
         {
             if (currentSelectedTask == null) return;
 
-            var priority = TaskPriority.Medium;
-            if (EditPriorityComboBox.SelectedItem is ComboBoxItem selectedItem &&
-              selectedItem.Tag is TaskPriority parsedPriority)
-            {
-                priority = parsedPriority;
-            }
+            var priority = GetSelectedPriority(EditPriorityOptions);
 
             // Редагуємо копію: якщо сервіс відмовить, у списку лишаться справжні (збережені) значення
             var edited = new TaskModel
@@ -869,19 +837,31 @@ namespace SoftwareEngineering.Client
             NavTasks.IsChecked = true;
         }
 
+        // Завдання для форм «Оновити прогрес» і «Видалити»: обирається в списку, ідентифікатор користувач не бачить
+        private TaskModel? progressTask;
+        private TaskModel? deleteTask;
+
         private void GoToUpdateProgress_Click(object sender, RoutedEventArgs e)
         {
-            if (TasksDataGrid.SelectedItem is TaskModel selected)
+            if (TasksDataGrid.SelectedItem is not TaskModel selected)
             {
-                ProgTaskIdTextBox.Text = selected.Id.ToString();
+                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
+
+            progressTask = selected;
+            ProgTaskText.Text = $"{selected.TaskCode} · {selected.Title}";
             ShowPage("UpdateProgress");
         }
 
         private async void SaveProgressButton_Click(object sender, RoutedEventArgs e)
         {
-            // Невалідний текст id дасть Guid.Empty — сервіс поверне зрозумілу помилку валідації
-            _ = Guid.TryParse(ProgTaskIdTextBox.Text?.Trim(), out var taskId);
+            if (progressTask is not { } task)
+            {
+                return;
+            }
+
+            var taskId = task.Id;
 
             var status = TaskItemStatus.InProgress;
             if (ProgStatusComboBox.SelectedItem is ComboBoxItem selectedItem &&
@@ -905,23 +885,27 @@ namespace SoftwareEngineering.Client
 
         private void GoToDelete_Click(object sender, RoutedEventArgs e)
         {
-            if (TasksDataGrid.SelectedItem is TaskModel selected)
+            if (TasksDataGrid.SelectedItem is not TaskModel selected)
             {
-                DelTaskIdTextBox.Text = selected.Id.ToString();
+                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
             }
-            DelStatusText.Text = "Очікування підтвердження...";
+
+            deleteTask = selected;
+            DelTaskText.Text = $"{selected.TaskCode} · {selected.Title}";
+            DelStatusText.Text = "Підтвердьте видалення. Підзадачі й коментарі завдання буде видалено разом з ним.";
             ShowPage("Delete");
         }
 
         private async void ConfirmDeleteButton_Click(object sender, RoutedEventArgs e)
         {
-            DelStatusText.Text = "Виконується запит...";
-
-            if (!Guid.TryParse(DelTaskIdTextBox.Text.Trim(), out Guid taskId))
+            if (deleteTask is not { } task)
             {
-                DelStatusText.Text = "Помилка: Невалідний Task ID.";
                 return;
             }
+
+            DelStatusText.Text = "Видаляємо…";
+            var taskId = task.Id;
 
             var result = await taskService.DeleteTaskByOwnerAsync(new TaskModel { Id = taskId }, CurrentUserId);
             if (result.IsFailure)
@@ -938,6 +922,22 @@ namespace SoftwareEngineering.Client
             await LoadTasksAsync();
             ShowPage("Tasks");
             NavTasks.IsChecked = true;
+        }
+
+        // Пріоритет у формах — група перемикачів-сегментів; обраний той, у якого IsChecked
+        private static TaskPriority GetSelectedPriority(Panel options)
+        {
+            return options.Children.OfType<RadioButton>().FirstOrDefault(option => option.IsChecked == true)?.Tag is TaskPriority priority
+                ? priority
+                : TaskPriority.Medium;
+        }
+
+        private static void SelectPriority(Panel options, TaskPriority priority)
+        {
+            foreach (var option in options.Children.OfType<RadioButton>())
+            {
+                option.IsChecked = option.Tag is TaskPriority value && value == priority;
+            }
         }
 
         // ---------- Категорії ----------
@@ -975,12 +975,8 @@ namespace SoftwareEngineering.Client
             {
                 var button = new Button
                 {
-                    Width = 26,
-                    Height = 26,
-                    Margin = new Thickness(0, 0, 8, 0),
+                    Style = AppStyle("ColorSwatch"),
                     Background = ToBrush(hex),
-                    BorderThickness = new Thickness(0),
-                    Cursor = System.Windows.Input.Cursors.Hand,
                     Tag = hex,
                 };
                 button.Click += (_, _) => SelectCategoryColor(hex);
@@ -1835,7 +1831,7 @@ namespace SoftwareEngineering.Client
                 var empty = new TextBlock
                 {
                     Text = "Немає завдань",
-                    FontSize = 12,
+                    FontSize = FontToken("Small"),
                     Margin = new Thickness(4, 6, 0, 0),
                 };
                 empty.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextFaint");
@@ -1853,7 +1849,7 @@ namespace SoftwareEngineering.Client
         {
             var card = new Border
             {
-                CornerRadius = new CornerRadius(10),
+                CornerRadius = RadiusToken("Card"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(14, 12, 14, 12),
                 Margin = new Thickness(0, 0, 0, 10),
@@ -1872,7 +1868,7 @@ namespace SoftwareEngineering.Client
             var deadlineText = new TextBlock
             {
                 Text = FormatMyWorkDeadline(task.Deadline),
-                FontSize = 11,
+                FontSize = FontToken("Caption"),
                 FontWeight = FontWeights.SemiBold,
             };
             deadlineText.SetResourceReference(TextBlock.ForegroundProperty, isOverdue ? "Brush.DangerText" : "Brush.TextMuted");
@@ -1882,7 +1878,7 @@ namespace SoftwareEngineering.Client
             var codeText = new TextBlock
             {
                 Text = task.TaskCode,
-                FontSize = 11,
+                FontSize = FontToken("Caption"),
                 FontWeight = FontWeights.Bold,
             };
             codeText.SetResourceReference(TextBlock.ForegroundProperty, codeBrushKey);
@@ -1893,7 +1889,7 @@ namespace SoftwareEngineering.Client
             var titleText = new TextBlock
             {
                 Text = task.Title,
-                FontSize = 13,
+                FontSize = FontToken("Body"),
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 10),

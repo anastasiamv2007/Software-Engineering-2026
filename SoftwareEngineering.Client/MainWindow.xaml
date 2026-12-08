@@ -6,7 +6,7 @@
         xmlns:models="clr-namespace:SoftwareEngineering.BLL.Models;assembly=SoftwareEngineering.BLL"
         Title="PLANORA" Height="800" Width="1280" MinWidth="1000" MinHeight="700"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Brush.Window}"
-        PreviewMouseDown="Window_PreviewMouseDown" PreviewKeyDown="Window_PreviewKeyDown" Foreground="{DynamicResource Brush.Text}">
+        PreviewMouseDown="Window_PreviewMouseDown" PreviewKeyDown="Window_PreviewKeyDown" Foreground="{DynamicResource Brush.Text}" FontSize="{StaticResource FontSize.Body}">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
@@ -14,13 +14,13 @@
         <!-- Стиль кнопок бічної навігації -->
         <Style x:Key="NavButton" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource Brush.SidebarText}"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="{StaticResource FontSize.Body}"/>
             <Setter Property="Margin" Value="12,2"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="8" Padding="14,10" Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="{StaticResource Radius.Control}" Padding="14,10" Background="Transparent">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -37,61 +37,7 @@
             </Setter>
         </Style>
 
-        <!-- Картки -->
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="20"/>
-        </Style>
-
-        <!-- Кнопки -->
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{DynamicResource Brush.Accent}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="16,8"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-
-        <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Brush.BorderStrong}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-
-        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Background" Value="{DynamicResource Brush.Danger}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="16,8"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-
-        <Style x:Key="PageTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
-        </Style>
-
-        <Style x:Key="PageSubtitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}"/>
-            <Setter Property="Margin" Value="0,2,0,18"/>
-        </Style>
-
-        <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}"/>
-            <Setter Property="Margin" Value="0,0,0,4"/>
-        </Style>
+        <!-- Картки, заголовки, підписи й кнопки — спільні для всіх вікон: Themes/Controls.xaml -->
     </Window.Resources>
 
     <Grid>
@@ -104,7 +50,7 @@
         <Border Grid.Column="0" Background="{DynamicResource Brush.Sidebar}">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="PLANORA" Foreground="White" FontSize="20" FontWeight="Bold" Margin="24,24,24,20"/>
+                    <TextBlock Text="PLANORA" Foreground="White" FontSize="{StaticResource FontSize.Title}" FontWeight="Bold" Margin="24,24,24,20"/>
                     <RadioButton x:Name="NavOverview" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Overview" Content="▦  Панель огляду" IsChecked="True" Click="Nav_Click"/>
                     <RadioButton x:Name="NavProjects" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Projects" Content="🗂  Проєкти" Click="Nav_Click"/>
                     <RadioButton x:Name="NavTasks" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Tasks" Content="☰  Список завдань" Click="Nav_Click"/>
@@ -113,14 +59,13 @@
                     <RadioButton x:Name="NavReview" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Review" Content="✓  На перевірку" Click="Nav_Click"/>
                     <RadioButton x:Name="NavCalendar" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Calendar" Content="▤  Календар" Click="Nav_Click"/>
                     <RadioButton x:Name="NavMyWork" Style="{StaticResource NavButton}" GroupName="Nav" Tag="MyWork" Content="★  Моя робота" Click="Nav_Click"/>
-                    <RadioButton x:Name="NavCollab" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Collab" Content="☺  Співпраця" Click="Nav_Click"/>
                     <RadioButton x:Name="NavActivity" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Activity" Content="⚑  Активності" Click="Nav_Click"/>
                     <RadioButton x:Name="NavCategories" Style="{StaticResource NavButton}" GroupName="Nav" Tag="Categories" Content="◉  Категорії" Click="Nav_Click"/>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Margin="0,0,0,16">
                     <Button x:Name="ThemeToggleButton" Content="☾  Темна тема" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Brush.SidebarText}"
-                            FontSize="13" Margin="12,2" Padding="14,10" HorizontalContentAlignment="Left" Cursor="Hand"
+                            FontSize="{StaticResource FontSize.Body}" Margin="12,2" Padding="14,10" HorizontalContentAlignment="Left" Cursor="Hand"
                             ToolTip="Перемкнути світлу / темну тему" Click="ThemeToggle_Click"/>
                     <RadioButton Style="{StaticResource NavButton}" GroupName="Nav" Tag="Settings" Content="⚙  Налаштування" Click="Nav_Click"/>
                     <!-- Обліковий запис: вихід і зміна бази сховані в меню, щоб не натиснути їх випадково -->
@@ -136,13 +81,13 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="⋯" FontSize="16" Foreground="{DynamicResource Brush.SidebarText}" VerticalAlignment="Center"/>
+                            <TextBlock DockPanel.Dock="Right" Text="⋯" FontSize="{StaticResource FontSize.Subtitle}" Foreground="{DynamicResource Brush.SidebarText}" VerticalAlignment="Center"/>
                             <Border CornerRadius="16" Width="32" Height="32" Background="{DynamicResource Brush.Accent}" Margin="0,0,10,0">
-                                <TextBlock x:Name="UserInitialsText" Text="?" Foreground="White" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="UserInitialsText" Text="?" Foreground="White" FontSize="{StaticResource FontSize.Small}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="UserNameText" Text="Користувач" Foreground="White" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="Активна сесія" Foreground="{DynamicResource Brush.TextMuted}" FontSize="10"/>
+                                <TextBlock x:Name="UserNameText" Text="Користувач" Foreground="White" FontWeight="SemiBold" FontSize="{StaticResource FontSize.Small}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="Активна сесія" Foreground="{DynamicResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Caption}"/>
                             </StackPanel>
                         </DockPanel>
                     </Button>
@@ -171,25 +116,25 @@
                     <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                         <StackPanel>
                             <TextBlock Text="Всього завдань" Foreground="{DynamicResource Brush.TextMuted}"/>
-                            <TextBlock x:Name="StatTotal" Text="0" FontSize="30" FontWeight="Bold"/>
+                            <TextBlock x:Name="StatTotal" Text="0" Style="{StaticResource StatValue}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                         <StackPanel>
                             <TextBlock Text="В роботі" Foreground="{DynamicResource Brush.TextMuted}"/>
-                            <TextBlock x:Name="StatInProgress" Text="0" FontSize="30" FontWeight="Bold"/>
+                            <TextBlock x:Name="StatInProgress" Text="0" Style="{StaticResource StatValue}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                         <StackPanel>
                             <TextBlock Text="Виконано" Foreground="{DynamicResource Brush.TextMuted}"/>
-                            <TextBlock x:Name="StatDone" Text="0" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessText}"/>
+                            <TextBlock x:Name="StatDone" Text="0" Style="{StaticResource StatValue}" Foreground="{DynamicResource Brush.SuccessText}"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Протерміновано" Foreground="{DynamicResource Brush.TextMuted}"/>
-                            <TextBlock x:Name="StatOverdue" Text="0" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerText}"/>
+                            <TextBlock x:Name="StatOverdue" Text="0" Style="{StaticResource StatValue}" Foreground="{DynamicResource Brush.DangerText}"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>
@@ -203,16 +148,16 @@
 
                     <Border Grid.Column="0" Style="{StaticResource Card}">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="Найближчі завдання" FontWeight="Bold" FontSize="16" Margin="0,0,0,12"/>
+                            <TextBlock DockPanel.Dock="Top" Text="Найближчі завдання" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Margin="0,0,0,12"/>
                             <ListBox x:Name="UpcomingList" BorderThickness="0" Background="Transparent" DisplayMemberPath="Title"/>
                         </DockPanel>
                     </Border>
 
                     <StackPanel Grid.Column="2">
-                        <Border Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningSoftBorder}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
+                        <Border Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningSoftBorder}" BorderThickness="1" CornerRadius="{StaticResource Radius.Card}" Padding="16" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="⚠️ Системне сповіщення" FontWeight="Bold" Foreground="{DynamicResource Brush.WarningSoftText}" Margin="0,0,0,6"/>
-                                <TextBlock Text="Перевірте актуальні дедлайни та статус виконання завдань." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.WarningSoftText}"/>
+                                <TextBlock Text="Перевірте актуальні дедлайни та статус виконання завдань." TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.WarningSoftText}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -246,7 +191,7 @@
                     <Button DockPanel.Dock="Right" Content="Копіювати" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="CopyTask_Click"/>
                     <Button DockPanel.Dock="Right" Content="Редагувати" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="GoToEdit_Click"/>
                     <Button DockPanel.Dock="Right" Content="Деталі" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="GoToDetails_Click"/>
-                    <TextBox x:Name="SearchBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" TextChanged="SearchBox_TextChanged"/>
+                    <TextBox x:Name="SearchBox" TextChanged="SearchBox_TextChanged"/>
                 </DockPanel>
 
                 <!-- ПАНЕЛЬ ФІЛЬТРІВ ТА СОРТУВАННЯ (WrapPanel переносить фільтри на вузькому вікні) -->
@@ -256,7 +201,7 @@
                     <!-- Фільтр за статусом -->
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Статус:" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="FilterStatusComboBox" Width="130" Height="32" VerticalContentAlignment="Center" SelectionChanged="OnFilterChanged">
+                        <ComboBox x:Name="FilterStatusComboBox" Width="130" SelectionChanged="OnFilterChanged">
                             <ComboBoxItem Content="Всі" IsSelected="True"/>
                             <ComboBoxItem Content="До виконання" Tag="Todo"/>
                             <ComboBoxItem Content="В роботі" Tag="InProgress"/>
@@ -269,7 +214,7 @@
                     <!-- Фільтр за пріоритетом -->
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Пріоритет:" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="FilterPriorityComboBox" Width="130" Height="32" VerticalContentAlignment="Center" SelectionChanged="OnFilterChanged">
+                        <ComboBox x:Name="FilterPriorityComboBox" Width="130" SelectionChanged="OnFilterChanged">
                             <ComboBoxItem Content="Всі" IsSelected="True"/>
                             <ComboBoxItem Content="Високий" Tag="High"/>
                             <ComboBoxItem Content="Середній" Tag="Medium"/>
@@ -280,7 +225,7 @@
                     <!-- Фільтр за категорією (список заповнюється з БД) -->
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Категорія:" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="FilterCategoryComboBox" Width="150" Height="32" VerticalContentAlignment="Center" SelectionChanged="OnFilterChanged">
+                        <ComboBox x:Name="FilterCategoryComboBox" Width="150" SelectionChanged="OnFilterChanged">
                             <ComboBoxItem Content="Всі" IsSelected="True"/>
                         </ComboBox>
                     </StackPanel>
@@ -288,7 +233,7 @@
                     <!-- Сортування -->
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Сортувати за:" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="SortComboBox" Width="180" Height="32" VerticalContentAlignment="Center" SelectionChanged="OnFilterChanged">
+                        <ComboBox x:Name="SortComboBox" Width="180" SelectionChanged="OnFilterChanged">
                             <ComboBoxItem Content="Дедлайном (найближчі)" Tag="ByDeadlineAsc" IsSelected="True"/>
                             <ComboBoxItem Content="Пріоритетом (високий → низький)" Tag="ByPriorityDesc"/>
                             <ComboBoxItem Content="Назвою (А-Я)" Tag="ByTitleAsc"/>
@@ -299,12 +244,12 @@
                     <!-- Період за дедлайном: можна задати одну або обидві межі -->
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="Дедлайн з:" Style="{StaticResource FieldLabel}"/>
-                        <DatePicker x:Name="FilterDeadlineFromPicker" Width="130" Height="32" SelectedDateChanged="OnFilterChanged"/>
+                        <DatePicker x:Name="FilterDeadlineFromPicker" Width="130" SelectedDateChanged="OnFilterChanged"/>
                     </StackPanel>
 
                     <StackPanel Margin="0,0,16,0">
                         <TextBlock Text="по:" Style="{StaticResource FieldLabel}"/>
-                        <DatePicker x:Name="FilterDeadlineToPicker" Width="130" Height="32" SelectedDateChanged="OnFilterChanged"/>
+                        <DatePicker x:Name="FilterDeadlineToPicker" Width="130" SelectedDateChanged="OnFilterChanged"/>
                     </StackPanel>
 
                     <!-- Тільки прострочені -->
@@ -313,11 +258,11 @@
                               Checked="OnFilterChanged" Unchecked="OnFilterChanged"/>
 
                     <!-- Кнопка скидання -->
-                    <Button Content="Скинути" Style="{StaticResource SecondaryButton}" Height="32" Padding="16,0" VerticalAlignment="Bottom" Click="OnClearFiltersClicked"/>
+                    <Button Content="Скинути" Style="{StaticResource SecondaryButton}" VerticalAlignment="Bottom" Click="OnClearFiltersClicked"/>
                 </WrapPanel>
 
                 <!-- Помилка фільтра (наприклад, «з» пізніше за «по»); список тоді лишається попереднім -->
-                <TextBlock x:Name="FilterErrorText" Foreground="{DynamicResource Brush.DangerText}" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="FilterErrorText" Foreground="{DynamicResource Brush.DangerText}" FontSize="{StaticResource FontSize.Small}" Margin="0,6,0,0" Visibility="Collapsed"/>
                 </StackPanel>
 
                 <local:ClippingBorder Grid.Row="3" Style="{StaticResource Card}" Padding="0">
@@ -325,7 +270,17 @@
                               HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0"
                               Background="{DynamicResource Brush.Surface}" RowHeight="48" CanUserAddRows="False">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="НАЗВА ЗАВДАННЯ" Binding="{Binding Title}" Width="*"/>
+                            <!-- Назва і код під нею, як на макеті списку завдань -->
+                            <DataGridTemplateColumn Header="НАЗВА ЗАВДАННЯ / КОД" Width="*" SortMemberPath="Title">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding TaskCode}" Style="{StaticResource HintText}" FontSize="{StaticResource FontSize.Caption}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="КАТЕГОРІЯ" Width="150">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -337,8 +292,9 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="ДЕДЛАЙН" Binding="{Binding Deadline, StringFormat=dd.MM.yyyy HH:mm}" Width="140"/>
-                            <DataGridTextColumn Header="ПРІОРИТЕТ" Binding="{Binding Priority}" Width="110"/>
-                            <DataGridTextColumn Header="СТАТУС" Binding="{Binding Status}" Width="110"/>
+                            <!-- Пріоритет і статус — «пігулки» зі спільних шаблонів (колір і текст задають DataTrigger-и) -->
+                            <DataGridTemplateColumn Header="ПРІОРИТЕТ" Width="110" SortMemberPath="Priority" CellTemplate="{StaticResource PriorityPill}"/>
+                            <DataGridTemplateColumn Header="СТАТУС" Width="140" SortMemberPath="Status" CellTemplate="{StaticResource StatusPill}"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </local:ClippingBorder>
@@ -353,12 +309,12 @@
                         <StackPanel>
                             <TextBlock Text="Проєкт *" Style="{StaticResource FieldLabel}"/>
                             <!-- Лише проєкти, де користувач може створювати завдання; вписати назву вручну не можна -->
-                            <ComboBox x:Name="ProjectComboBox" Height="34" VerticalContentAlignment="Center" DisplayMemberPath="Name" Margin="0,0,0,12"/>
-                            <TextBlock x:Name="NoProjectsHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Brush.WarningText}" Margin="0,-6,0,12"
+                            <ComboBox x:Name="ProjectComboBox" DisplayMemberPath="Name" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="NoProjectsHint" Visibility="Collapsed" TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.WarningText}" Margin="0,-6,0,12"
                                        Text="Немає проєктів, у яких ви можете створювати завдання. Створіть проєкт на вкладці «Проєкти» або попросіть власника додати вас співвиконавцем."/>
 
                             <TextBlock Text="Назва завдання *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="TitleTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
+                            <TextBox x:Name="TitleTextBox" Margin="0,0,0,12"/>
 
                             <TextBlock Text="Детальний опис завдання" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="DescriptionTextBox" Height="80" TextWrapping="Wrap" AcceptsReturn="True" Padding="8" Margin="0,0,0,12"/>
@@ -371,20 +327,21 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Термін виконання (Дедлайн)" Style="{StaticResource FieldLabel}"/>
-                                    <DatePicker x:Name="DeadlineDatePicker" Height="34"/>
+                                    <DatePicker x:Name="DeadlineDatePicker"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Пріоритет виконання" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox x:Name="PriorityComboBox" Height="34" VerticalContentAlignment="Center">
-                                        <ComboBoxItem Content="Високий" Tag="{x:Static enums:TaskPriority.High}"/>
-                                        <ComboBoxItem Content="Середній" Tag="{x:Static enums:TaskPriority.Medium}" IsSelected="True"/>
-                                        <ComboBoxItem Content="Низький" Tag="{x:Static enums:TaskPriority.Low}"/>
-                                    </ComboBox>
+                                    <!-- Пріоритет — три перемикачі-сегменти, як на макеті (стиль SegmentedOption) -->
+                                    <StackPanel x:Name="PriorityOptions" Orientation="Horizontal">
+                                        <RadioButton GroupName="CreatePriority" Style="{StaticResource SegmentedOption}" Content="Високий" Tag="{x:Static enums:TaskPriority.High}"/>
+                                        <RadioButton GroupName="CreatePriority" Style="{StaticResource SegmentedOption}" Content="Середній" Tag="{x:Static enums:TaskPriority.Medium}" IsChecked="True"/>
+                                        <RadioButton GroupName="CreatePriority" Style="{StaticResource SegmentedOption}" Content="Низький" Tag="{x:Static enums:TaskPriority.Low}" Margin="0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
 
                             <TextBlock Text="Категорія" Style="{StaticResource FieldLabel}"/>
-                            <ComboBox x:Name="CategoryComboBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+                            <ComboBox x:Name="CategoryComboBox" Margin="0,0,0,12"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                                 <Button Content="Скасувати" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="CancelToTasks_Click"/>
@@ -403,8 +360,8 @@
                     <!-- Заголовок: код, назва, статус, пріоритет -->
                     <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                         <StackPanel x:Name="DetailsContainer">
-                            <TextBlock x:Name="DetailsCodeText" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,4"/>
-                            <TextBlock x:Name="DetailsTitleText" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="DetailsCodeText" FontSize="{StaticResource FontSize.Small}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="DetailsTitleText" FontSize="{StaticResource FontSize.Title}" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                             <WrapPanel x:Name="DetailsBadges"/>
                         </StackPanel>
                     </Border>
@@ -421,13 +378,13 @@
                                 <StackPanel>
                                     <DockPanel Margin="0,0,0,4">
                                         <Button x:Name="CopyDescriptionButton" DockPanel.Dock="Right" Content="Копіювати" Style="{StaticResource SecondaryButton}"
-                                                Padding="10,3" FontSize="12" ToolTip="Скопіювати весь опис у буфер обміну" Click="CopyDescription_Click"/>
+                                                Padding="10,3" FontSize="{StaticResource FontSize.Small}" ToolTip="Скопіювати весь опис у буфер обміну" Click="CopyDescription_Click"/>
                                         <TextBlock Text="Опис" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0"/>
                                     </DockPanel>
-                                    <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="8" Padding="8">
+                                    <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Control}" Padding="8">
                                         <!-- RichTextBox лише для читання: текст можна виділити й скопіювати (Ctrl+C), посилання клікабельні -->
                                         <RichTextBox x:Name="DetailsDescriptionBox" IsReadOnly="True" IsDocumentEnabled="True"
-                                                     BorderThickness="0" Background="Transparent" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}"
+                                                     BorderThickness="0" Background="Transparent" FontSize="{StaticResource FontSize.Body}" Foreground="{DynamicResource Brush.TextSecondary}"
                                                      VerticalScrollBarVisibility="Disabled" IsUndoEnabled="False"/>
                                     </Border>
                                 </StackPanel>
@@ -437,7 +394,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                                 <StackPanel>
                                     <TextBlock Text="Підзадачі" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock x:Name="DetailsSubtasksText" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="DetailsSubtasksText" FontSize="{StaticResource FontSize.Body}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,6"/>
                                     <ProgressBar x:Name="DetailsSubtasksProgress" Height="8" Maximum="100" Margin="0,0,0,12"/>
 
                                     <!-- Tag списку — видимість кнопки видалення (лише автор завдання або власник проєкту) -->
@@ -445,8 +402,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,4">
-                                                    <Button DockPanel.Dock="Right" Content="✕" Width="28" Height="24" Padding="0"
-                                                            Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Brush.DangerText}" Cursor="Hand"
+                                                    <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource DangerIconButton}"
                                                             ToolTip="Видалити підзадачу" Tag="{Binding Id}" Click="DeleteSubtask_Click"
                                                             Visibility="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
                                                     <!-- Click, а не Checked: спрацьовує лише від дії користувача, не під час завантаження списку -->
@@ -464,7 +420,7 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="NewSubtaskTitleTextBox" Height="32" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,8,0"
+                                        <TextBox x:Name="NewSubtaskTitleTextBox" Margin="0,0,8,0"
                                                  MaxLength="200" KeyDown="NewSubtaskTitleTextBox_KeyDown"/>
                                         <Button Grid.Column="1" Content="Додати" Style="{StaticResource PrimaryButton}" Click="AddSubtask_Click"/>
                                     </Grid>
@@ -481,18 +437,17 @@
                                              HorizontalContentAlignment="Stretch" Margin="0,0,0,12">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="{DynamicResource Brush.Window}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                                                <Border Background="{DynamicResource Brush.Window}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="{StaticResource Radius.Control}" Padding="10" Margin="0,0,0,8">
                                                     <DockPanel>
-                                                        <Button DockPanel.Dock="Right" Content="✕" Width="24" Height="22" Padding="0" VerticalAlignment="Top"
-                                                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Brush.DangerText}" Cursor="Hand"
+                                                        <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource DangerIconButton}" VerticalAlignment="Top"
                                                                 ToolTip="Видалити коментар" Tag="{Binding Id}" Click="DeleteComment_Click"
                                                                 Visibility="{Binding DeleteVisibility}"/>
                                                         <StackPanel>
                                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                                                <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}" FontSize="12" Margin="0,0,8,0"/>
-                                                                <TextBlock Text="{Binding Time}" FontSize="11" Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}" FontSize="{StaticResource FontSize.Small}" Margin="0,0,8,0"/>
+                                                                <TextBlock Text="{Binding Time}" FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Center"/>
                                                             </StackPanel>
-                                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="13"/>
+                                                            <TextBlock Text="{Binding Content}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="{StaticResource FontSize.Body}"/>
                                                         </StackPanel>
                                                     </DockPanel>
                                                 </Border>
@@ -506,7 +461,7 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="NewCommentTextBox" Height="54" TextWrapping="Wrap" AcceptsReturn="True" Padding="8"
-                                                 MaxLength="1000" VerticalScrollBarVisibility="Auto" FontSize="13" Foreground="{DynamicResource Brush.Text}"/>
+                                                 MaxLength="1000" VerticalScrollBarVisibility="Auto" FontSize="{StaticResource FontSize.Body}" Foreground="{DynamicResource Brush.Text}"/>
                                         <Button x:Name="SendCommentButton" Grid.Column="1" Content="Надіслати" Style="{StaticResource PrimaryButton}"
                                                 Margin="8,0,0,0" VerticalAlignment="Bottom" Click="SendComment_Click"/>
                                     </Grid>
@@ -528,8 +483,8 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,0,0,8">
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11" Foreground="{DynamicResource Brush.TextFaint}" Margin="8,0,0,0"/>
-                                                    <TextBlock TextWrapping="Wrap" FontSize="12">
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextFaint}" Margin="8,0,0,0"/>
+                                                    <TextBlock TextWrapping="Wrap" FontSize="{StaticResource FontSize.Small}">
                                                         <Run Text="{Binding Actor, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.AccentText}"/>
                                                         <Run Text=" · "/>
                                                         <Run Text="{Binding Text, Mode=OneWay}" Foreground="{DynamicResource Brush.TextSecondary}"/>
@@ -548,10 +503,12 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel Margin="0,6">
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Role}" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center"/>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Role}" Style="{StaticResource PillText}"/>
+                                                    </Border>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}"/>
-                                                        <TextBlock Text="{Binding Email}" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}"/>
+                                                        <TextBlock Text="{Binding Email}" Style="{StaticResource HintText}"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </DataTemplate>
@@ -578,7 +535,7 @@
                         <Button Content="Назад до списку" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="CancelToTasks_Click"/>
                         <Button x:Name="DetailsEditButton" Content="Редагувати" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="GoToEdit_Click"/>
                         <Button x:Name="DetailsCopyButton" Content="Копіювати" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="CopyTask_Click"/>
-                        <Button x:Name="DetailsSubmitReviewButton" Content="Відправити на перевірку" Style="{StaticResource PrimaryButton}" Background="{DynamicResource Brush.Success}" Click="SubmitForReview_Click"/>
+                        <Button x:Name="DetailsSubmitReviewButton" Content="Відправити на перевірку" Style="{StaticResource SuccessButton}" Click="SubmitForReview_Click"/>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
@@ -591,7 +548,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Назва завдання *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="EditTitleTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
+                            <TextBox x:Name="EditTitleTextBox" Margin="0,0,0,12"/>
 
                             <TextBlock Text="Детальний опис" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="EditDescriptionTextBox" Height="90" TextWrapping="Wrap" AcceptsReturn="True" Padding="8" Margin="0,0,0,12"/>
@@ -604,22 +561,23 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Термін виконання (Дедлайн) *" Style="{StaticResource FieldLabel}"/>
-                                    <DatePicker x:Name="EditDeadlineDatePicker" Height="34"/>
+                                    <DatePicker x:Name="EditDeadlineDatePicker"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Пріоритет" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox x:Name="EditPriorityComboBox" Height="34" VerticalContentAlignment="Center">
-                                        <ComboBoxItem Content="Високий" Tag="{x:Static enums:TaskPriority.High}"/>
-                                        <ComboBoxItem Content="Середній" Tag="{x:Static enums:TaskPriority.Medium}"/>
-                                        <ComboBoxItem Content="Низький" Tag="{x:Static enums:TaskPriority.Low}"/>
-                                    </ComboBox>
+                                    <!-- Пріоритет — три перемикачі-сегменти, як на макеті (стиль SegmentedOption) -->
+                                    <StackPanel x:Name="EditPriorityOptions" Orientation="Horizontal">
+                                        <RadioButton GroupName="EditPriority" Style="{StaticResource SegmentedOption}" Content="Високий" Tag="{x:Static enums:TaskPriority.High}"/>
+                                        <RadioButton GroupName="EditPriority" Style="{StaticResource SegmentedOption}" Content="Середній" Tag="{x:Static enums:TaskPriority.Medium}"/>
+                                        <RadioButton GroupName="EditPriority" Style="{StaticResource SegmentedOption}" Content="Низький" Tag="{x:Static enums:TaskPriority.Low}" Margin="0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
 
                             <TextBlock Text="Категорія" Style="{StaticResource FieldLabel}"/>
-                            <ComboBox x:Name="EditCategoryComboBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+                            <ComboBox x:Name="EditCategoryComboBox" Margin="0,0,0,12"/>
                             <TextBlock Text="Виконавець" Style="{StaticResource FieldLabel}"/>
-                            <ComboBox x:Name="EditAssigneeComboBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+                            <ComboBox x:Name="EditAssigneeComboBox" Margin="0,0,0,12"/>
                            
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -638,14 +596,12 @@
                     <TextBlock Text="Зміна статусу виконання завдання" Style="{StaticResource PageSubtitle}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Ідентифікатор завдання (Task ID) *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ProgTaskIdTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
-
-                            <TextBlock Text="Ідентифікатор співвиконавця (User ID) *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ProgUserIdTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
+                            <!-- Завдання обирається в списку; ідентифікатори користувачу не показуємо -->
+                            <TextBlock Text="Завдання" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock x:Name="ProgTaskText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                             <TextBlock Text="Новий статус *" Style="{StaticResource FieldLabel}"/>
-                            <ComboBox x:Name="ProgStatusComboBox" Height="34" VerticalContentAlignment="Center" Margin="0,0,0,20">
+                            <ComboBox x:Name="ProgStatusComboBox" Margin="0,0,0,20">
                                 <ComboBoxItem Content="В роботі" Tag="{x:Static enums:TaskItemStatus.InProgress}" IsSelected="True"/>
                                 <ComboBoxItem Content="Виконано" Tag="{x:Static enums:TaskItemStatus.Done}"/>
                             </ComboBox>
@@ -662,17 +618,14 @@
             <!-- 7. ВИДАЛЕННЯ ЗАВДАННЯ -->
             <ScrollViewer x:Name="Page_Delete" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="Видалення завдання (Owner)" Style="{StaticResource PageTitle}" Foreground="{DynamicResource Brush.DangerText}"/>
-                    <TextBlock Text="Лише власник (Owner) може видалити дане завдання" Style="{StaticResource PageSubtitle}"/>
+                    <TextBlock Text="Видалення завдання" Style="{StaticResource PageTitle}"/>
+                    <TextBlock Text="Видаляти можна власні завдання; власник і співвласники проєкту — будь-які" Style="{StaticResource PageSubtitle}"/>
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Task ID (Guid завдання) *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="DelTaskIdTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
+                            <TextBlock Text="Завдання" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock x:Name="DelTaskText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
-                            <TextBlock Text="Current User ID (Guid користувача) *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="DelUserIdTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,16"/>
-
-                            <Border Background="{DynamicResource Brush.Window}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,20">
+                            <Border Background="{DynamicResource Brush.Window}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="{StaticResource Radius.Control}" Padding="12" Margin="0,0,0,20">
                                 <TextBlock x:Name="DelStatusText" Text="Очікування підтвердження..." Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap"/>
                             </Border>
 
@@ -693,7 +646,7 @@
 
                     <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                         <StackPanel>
-                            <TextBlock Text="Завершено вчасно" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="AnProgressText" Text="Виконано завдань: 0%" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,0,0,8"/>
                             <ProgressBar x:Name="AnProgress" Height="12" Maximum="100" Foreground="{DynamicResource Brush.Success}"/>
                         </StackPanel>
                     </Border>
@@ -701,26 +654,26 @@
                     <UniformGrid Rows="1">
                         <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                             <StackPanel>
-                                <TextBlock Text="Загальна кількість" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12"/>
-                                <TextBlock x:Name="AnTotal" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="Всього завдань" Foreground="{DynamicResource Brush.TextMuted}"/>
+                                <TextBlock x:Name="AnTotal" Text="0" Style="{StaticResource StatValue}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                             <StackPanel>
-                                <TextBlock Text="Виконані" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12"/>
-                                <TextBlock x:Name="AnDone" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Brush.SuccessText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="Виконано" Foreground="{DynamicResource Brush.TextMuted}"/>
+                                <TextBlock x:Name="AnDone" Text="0" Style="{StaticResource StatValue}" Foreground="{DynamicResource Brush.SuccessText}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,12,0">
                             <StackPanel>
-                                <TextBlock Text="Активні" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12"/>
-                                <TextBlock x:Name="AnActive" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="Невиконано" Foreground="{DynamicResource Brush.TextMuted}"/>
+                                <TextBlock x:Name="AnActive" Text="0" Style="{StaticResource StatValue}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Протерміновані" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12"/>
-                                <TextBlock x:Name="AnOverdue" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Brush.DangerText}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="Протерміновано" Foreground="{DynamicResource Brush.TextMuted}"/>
+                                <TextBlock x:Name="AnOverdue" Text="0" Style="{StaticResource StatValue}" Foreground="{DynamicResource Brush.DangerText}"/>
                             </StackPanel>
                         </Border>
                     </UniformGrid>
@@ -755,9 +708,18 @@
                                   Background="{DynamicResource Brush.Surface}" RowHeight="48" CanUserAddRows="False"
                                   SelectionChanged="ReviewQueueDataGrid_SelectionChanged">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="КОД" Binding="{Binding TaskCode}" Width="85"/>
-                                <DataGridTextColumn Header="НАЗВА ЗАВДАННЯ" Binding="{Binding Title}" Width="*"/>
-                                <DataGridTextColumn Header="ПРІОРИТЕТ" Binding="{Binding Priority}" Width="105"/>
+                                <!-- Назва і код під нею, як на макеті списку завдань -->
+                                <DataGridTemplateColumn Header="НАЗВА ЗАВДАННЯ / КОД" Width="*" SortMemberPath="Title">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding TaskCode}" Style="{StaticResource HintText}" FontSize="{StaticResource FontSize.Caption}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="ПРІОРИТЕТ" Width="110" SortMemberPath="Priority" CellTemplate="{StaticResource PriorityPill}"/>
                                 <DataGridTextColumn Header="ДЕДЛАЙН" Binding="{Binding Deadline, StringFormat=dd.MM.yyyy HH:mm}" Width="135"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -765,11 +727,11 @@
 
                     <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
-                            <TextBlock Text="Рішення рецензента" FontWeight="Bold" FontSize="16" Foreground="{DynamicResource Brush.Text}" Margin="0,0,0,12"/>
+                            <TextBlock Text="Рішення рецензента" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Foreground="{DynamicResource Brush.Text}" Margin="0,0,0,12"/>
 
-                            <TextBlock x:Name="ReviewSelectedTitleText" Text="Оберіть завдання зі списку ліворуч" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="8" Padding="10" Margin="0,0,0,14">
-                                <TextBlock x:Name="ReviewSelectedDescriptionText" Text="Опис вибраного завдання з'явиться тут." Foreground="{DynamicResource Brush.TextSecondary}" FontSize="13" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="ReviewSelectedTitleText" Text="Оберіть завдання зі списку ліворуч" FontWeight="SemiBold" FontSize="{StaticResource FontSize.Body}" Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Control}" Padding="10" Margin="0,0,0,14">
+                                <TextBlock x:Name="ReviewSelectedDescriptionText" Text="Опис вибраного завдання з'явиться тут." Foreground="{DynamicResource Brush.TextSecondary}" FontSize="{StaticResource FontSize.Body}" TextWrapping="Wrap"/>
                             </Border>
 
                             <TextBlock Text="Коментар (обов'язково для повернення на доопрацювання)" Style="{StaticResource FieldLabel}"/>
@@ -778,7 +740,7 @@
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button x:Name="ReviewRequestRevisionButton" Content="Повернути на доопрацювання" Style="{StaticResource DangerButton}" Margin="0,0,8,0" IsEnabled="False" Click="RequestRevision_Click"/>
-                                <Button x:Name="ReviewApproveButton" Content="Прийняти (Done)" Style="{StaticResource PrimaryButton}" Background="{DynamicResource Brush.Success}" IsEnabled="False" Click="ApproveReview_Click"/>
+                                <Button x:Name="ReviewApproveButton" Content="Прийняти" Style="{StaticResource SuccessButton}" IsEnabled="False" Click="ApproveReview_Click"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -835,7 +797,7 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type models:CalendarDayModel}">
-                                        <Border x:Name="Cell" Margin="2" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}"
+                                        <Border x:Name="Cell" Margin="2" CornerRadius="{StaticResource Radius.Control}" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}"
                                                 Background="{DynamicResource Brush.Surface}" Padding="6,4" Cursor="Hand" MouseLeftButtonUp="CalendarDay_Click">
                                             <StackPanel>
                                                 <DockPanel>
@@ -846,8 +808,8 @@
                                                 <ItemsControl ItemsSource="{Binding PreviewTasks}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border x:Name="Chip" Background="{DynamicResource Brush.AccentSubtle}" CornerRadius="4" Padding="4,1" Margin="0,2,0,0">
-                                                                <TextBlock x:Name="ChipText" Text="{Binding Title}" FontSize="11" Foreground="{DynamicResource Brush.AccentSoftText}" TextTrimming="CharacterEllipsis"/>
+                                                            <Border x:Name="Chip" Background="{DynamicResource Brush.AccentSubtle}" CornerRadius="{StaticResource Radius.Small}" Padding="4,1" Margin="0,2,0,0">
+                                                                <TextBlock x:Name="ChipText" Text="{Binding Title}" FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.AccentSoftText}" TextTrimming="CharacterEllipsis"/>
                                                             </Border>
                                                             <DataTemplate.Triggers>
                                                                 <DataTrigger Binding="{Binding Status}" Value="{x:Static enums:TaskItemStatus.Done}">
@@ -859,7 +821,7 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
-                                                <TextBlock x:Name="MoreText" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,0"
+                                                <TextBlock x:Name="MoreText" FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,0"
                                                            Text="{Binding HiddenTasksCount, StringFormat='+{0} ще'}"/>
                                             </StackPanel>
                                         </Border>
@@ -895,7 +857,7 @@
 
                     <Border Grid.Column="2" Style="{StaticResource Card}">
                         <DockPanel>
-                            <TextBlock x:Name="CalendarSelectedDayTitle" DockPanel.Dock="Top" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource Brush.Text}" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="CalendarSelectedDayTitle" DockPanel.Dock="Top" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Foreground="{DynamicResource Brush.Text}" Margin="0,0,0,10"/>
                             <TextBlock x:Name="CalendarNoTasksText" DockPanel.Dock="Top" Text="На цей день дедлайнів немає." Foreground="{DynamicResource Brush.TextMuted}" Visibility="Collapsed"/>
                             <ListBox x:Name="CalendarDayTasksList" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Stretch"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="CalendarDayTasks_DoubleClick">
@@ -903,7 +865,7 @@
                                     <DataTemplate>
                                         <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="0,6">
                                             <StackPanel>
-                                                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.TextMuted}">
+                                                <TextBlock FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextMuted}">
                                                     <Run Text="{Binding Code, Mode=OneWay}"/>
                                                     <Run Text=" · "/>
                                                     <Run Text="{Binding Time, Mode=OneWay}"/>
@@ -911,7 +873,7 @@
                                                     <Run Text="{Binding Status, Mode=OneWay}"/>
                                                 </TextBlock>
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" TextWrapping="Wrap"/>
-                                                <TextBlock Text="Прострочено" Foreground="{DynamicResource Brush.DangerText}" FontSize="11"
+                                                <TextBlock Text="Прострочено" Foreground="{DynamicResource Brush.DangerText}" FontSize="{StaticResource FontSize.Caption}"
                                                            Visibility="{Binding IsOverdue, Converter={StaticResource BoolToVisibility}}"/>
                                             </StackPanel>
                                         </Border>
@@ -933,10 +895,10 @@
                 <!-- Заголовок + пошук і оновлення -->
                 <DockPanel Grid.Row="0" Margin="0,0,0,4">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                        <TextBox x:Name="MyWorkSearchBox" Width="230" Height="34" VerticalContentAlignment="Center" Padding="10,0"
+                        <TextBox x:Name="MyWorkSearchBox" Width="230"
                                  Margin="0,0,8,0" ToolTip="Пошук за назвою, кодом або проєктом" TextChanged="MyWorkSearchBox_TextChanged"/>
                         <Button x:Name="RefreshMyWorkButton" Content="Оновити" Style="{StaticResource SecondaryButton}"
-                                Height="34" Click="RefreshMyWork_Click"/>
+                                Click="RefreshMyWork_Click"/>
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="Моя робота" Style="{StaticResource PageTitle}"/>
@@ -947,9 +909,9 @@
                 <!-- Плашка, якщо є завдання на доопрацюванні -->
                 <Border x:Name="MyWorkRevisionBanner" Grid.Row="1" Visibility="Collapsed"
                         Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningSoftBorder}"
-                        BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,14">
+                        BorderThickness="1" CornerRadius="{StaticResource Radius.Control}" Padding="12,10" Margin="0,0,0,14">
                     <TextBlock x:Name="MyWorkRevisionBannerText" Foreground="{DynamicResource Brush.WarningSoftText}"
-                               FontWeight="SemiBold" FontSize="12"/>
+                               FontWeight="SemiBold" FontSize="{StaticResource FontSize.Small}"/>
                 </Border>
 
                 <!-- 4 колонки: Протерміновано / Сьогодні / Найближчі / Виконано -->
@@ -967,10 +929,10 @@
                     <!-- Колонка 1: Протерміновано -->
                     <DockPanel Grid.Column="0">
                         <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.DangerSoft}" CornerRadius="10" Padding="8,2">
-                                <TextBlock x:Name="MyWorkOverdueBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerSoftText}"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.DangerSoft}" CornerRadius="{StaticResource Radius.Pill}" Padding="8,2">
+                                <TextBlock x:Name="MyWorkOverdueBadge" Text="0" FontSize="{StaticResource FontSize.Caption}" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerSoftText}"/>
                             </Border>
-                            <TextBlock Text="Протерміновано" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerText}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Протерміновано" FontSize="{StaticResource FontSize.Body}" FontWeight="Bold" Foreground="{DynamicResource Brush.DangerText}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="MyWorkOverdueColumn"/>
@@ -980,10 +942,10 @@
                     <!-- Колонка 2: Сьогодні -->
                     <DockPanel Grid.Column="2">
                         <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="10" Padding="8,2">
-                                <TextBlock x:Name="MyWorkTodayBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentSoftText}"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.AccentSoft}" CornerRadius="{StaticResource Radius.Pill}" Padding="8,2">
+                                <TextBlock x:Name="MyWorkTodayBadge" Text="0" FontSize="{StaticResource FontSize.Caption}" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentSoftText}"/>
                             </Border>
-                            <TextBlock Text="Сьогодні" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentText}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Сьогодні" FontSize="{StaticResource FontSize.Body}" FontWeight="Bold" Foreground="{DynamicResource Brush.AccentText}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="MyWorkTodayColumn"/>
@@ -993,10 +955,10 @@
                     <!-- Колонка 3: Найближчі -->
                     <DockPanel Grid.Column="4">
                         <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="10" Padding="8,2">
-                                <TextBlock x:Name="MyWorkUpcomingBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="{StaticResource Radius.Pill}" Padding="8,2">
+                                <TextBlock x:Name="MyWorkUpcomingBadge" Text="0" FontSize="{StaticResource FontSize.Caption}" FontWeight="Bold" Foreground="{DynamicResource Brush.TextSecondary}"/>
                             </Border>
-                            <TextBlock Text="Найближчі" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Найближчі" FontSize="{StaticResource FontSize.Body}" FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="MyWorkUpcomingColumn"/>
@@ -1006,19 +968,16 @@
                     <!-- Колонка 4: Виконано -->
                     <DockPanel Grid.Column="6">
                         <DockPanel DockPanel.Dock="Top" Margin="2,0,2,10">
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SuccessSoft}" CornerRadius="10" Padding="8,2">
-                                <TextBlock x:Name="MyWorkDoneBadge" Text="0" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessSoftText}"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Brush.SuccessSoft}" CornerRadius="{StaticResource Radius.Pill}" Padding="8,2">
+                                <TextBlock x:Name="MyWorkDoneBadge" Text="0" FontSize="{StaticResource FontSize.Caption}" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessSoftText}"/>
                             </Border>
-                            <TextBlock Text="Виконано" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessText}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Виконано" FontSize="{StaticResource FontSize.Body}" FontWeight="Bold" Foreground="{DynamicResource Brush.SuccessText}" VerticalAlignment="Center"/>
                         </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="MyWorkDoneColumn"/>
                         </ScrollViewer>
                     </DockPanel>
                 </Grid>
-            </Grid>
-            <Grid x:Name="Page_Collab" Visibility="Collapsed">
-                <TextBlock Text="Співпраця: у розробці" Style="{StaticResource PageTitle}"/>
             </Grid>
             <!-- АКТИВНОСТІ: стрічка історії змін з усіх проєктів користувача (№12) -->
             <Grid x:Name="Page_Activity" Visibility="Collapsed">
@@ -1030,7 +989,7 @@
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,4">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                        <ComboBox x:Name="ActivityProjectFilter" Width="220" Height="34" Margin="0,0,8,0" DisplayMemberPath="Name"
+                        <ComboBox x:Name="ActivityProjectFilter" Width="220" Margin="0,0,8,0" DisplayMemberPath="Name"
                                   ToolTip="Показати події лише одного проєкту" SelectionChanged="ActivityProjectFilter_SelectionChanged"/>
                         <Button x:Name="RefreshActivityButton" Content="Оновити" Style="{StaticResource SecondaryButton}" Click="RefreshActivity_Click"/>
                     </StackPanel>
@@ -1048,9 +1007,9 @@
                                 <DataTemplate>
                                     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="16,10">
                                         <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11" Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Top"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextFaint}" VerticalAlignment="Top"/>
                                             <StackPanel>
-                                                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis">
+                                                <TextBlock FontSize="{StaticResource FontSize.Caption}" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis">
                                                     <Run Text="{Binding Where, Mode=OneWay}"/>
                                                 </TextBlock>
                                                 <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
@@ -1092,7 +1051,7 @@
 
                     <Border Grid.Column="0" Style="{StaticResource Card}">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="Категорії" FontWeight="Bold" FontSize="15" Margin="0,0,0,12"/>
+                            <TextBlock DockPanel.Dock="Top" Text="Категорії" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Margin="0,0,0,12"/>
                             <ListBox x:Name="CatList" BorderThickness="0" Background="Transparent"
                                      HorizontalContentAlignment="Stretch" SelectionChanged="CatList_SelectionChanged">
                                 <ListBox.ItemTemplate>
@@ -1105,7 +1064,7 @@
                                             </Grid.ColumnDefinitions>
                                             <Ellipse Width="12" Height="12" Fill="{Binding ColorHex}" Margin="0,0,10,0"/>
                                             <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding TasksCount, StringFormat={}{0} завдань}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="12"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding TasksCount, StringFormat={}{0} завдань}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -1115,16 +1074,16 @@
 
                     <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
-                            <TextBlock x:Name="CatHeader" Text="Створити категорію" FontWeight="Bold" FontSize="15" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="CatHeader" Text="Створити категорію" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Margin="0,0,0,12"/>
 
                             <TextBlock Text="Назва категорії *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="CatName" Height="34" VerticalContentAlignment="Center" Padding="8,0" MaxLength="100" TextChanged="CatName_TextChanged"/>
+                            <TextBox x:Name="CatName" MaxLength="100" TextChanged="CatName_TextChanged"/>
 
                             <TextBlock Text="Колір маркера" Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
                             <WrapPanel x:Name="CatPalette"/>
 
                             <TextBlock Text="Попередній перегляд" Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
-                            <Border Background="{DynamicResource Brush.AccentSubtle}" BorderBrush="{DynamicResource Brush.AccentSoftBorder}" BorderThickness="1" CornerRadius="8" Padding="10">
+                            <Border Background="{DynamicResource Brush.AccentSubtle}" BorderBrush="{DynamicResource Brush.AccentSoftBorder}" BorderThickness="1" CornerRadius="{StaticResource Radius.Control}" Padding="10">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse x:Name="CatPreviewDot" Width="12" Height="12" Margin="0,0,8,0"/>
                                     <TextBlock x:Name="CatPreviewText" Text="Поки що без назви"/>
@@ -1153,19 +1112,19 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                                 <Border CornerRadius="24" Width="48" Height="48" Background="{DynamicResource Brush.Accent}" Margin="0,0,14,0">
-                                    <TextBlock x:Name="ProfileAvatarText" Text="?" Foreground="White" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ProfileAvatarText" Text="?" Foreground="White" FontSize="{StaticResource FontSize.Heading}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="ProfileHeaderNameText" Text="Користувач" FontSize="16" FontWeight="Bold"/>
-                                    <TextBlock x:Name="ProfileMetaText" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,0"/>
+                                    <TextBlock x:Name="ProfileHeaderNameText" Text="Користувач" FontSize="{StaticResource FontSize.Subtitle}" FontWeight="Bold"/>
+                                    <TextBlock x:Name="ProfileMetaText" FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </StackPanel>
 
                             <TextBlock Text="Повне ім'я *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ProfileFullNameTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" MaxLength="150" Margin="0,0,0,12"/>
+                            <TextBox x:Name="ProfileFullNameTextBox" MaxLength="150" Margin="0,0,0,12"/>
 
                             <TextBlock Text="Електронна пошта *" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ProfileEmailTextBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" MaxLength="255" Margin="0,0,0,16"/>
+                            <TextBox x:Name="ProfileEmailTextBox" MaxLength="255" Margin="0,0,0,16"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Content="Скасувати" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="ResetProfileForm_Click"/>
@@ -1177,12 +1136,12 @@
                     <!-- Зміна пароля -->
                     <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                         <StackPanel>
-                            <TextBlock Text="Зміна пароля" FontSize="16" FontWeight="Bold" Margin="0,0,0,4"/>
+                            <TextBlock Text="Зміна пароля" FontSize="{StaticResource FontSize.Subtitle}" FontWeight="Bold" Margin="0,0,0,4"/>
                             <TextBlock Text="«Запам'ятати мене» на цьому комп'ютері залишиться, а на інших пристроях доведеться увійти з новим паролем."
-                                       FontSize="12" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                       FontSize="{StaticResource FontSize.Small}" Foreground="{DynamicResource Brush.TextMuted}" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                             <TextBlock Text="Поточний пароль *" Style="{StaticResource FieldLabel}"/>
-                            <PasswordBox x:Name="OldPasswordBox" Height="34" VerticalContentAlignment="Center" Padding="8,0" Margin="0,0,0,12"/>
+                            <PasswordBox x:Name="OldPasswordBox" Margin="0,0,0,12"/>
 
                             <Grid Margin="0,0,0,16">
                                 <Grid.ColumnDefinitions>
@@ -1192,11 +1151,11 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
                                     <TextBlock Text="Новий пароль (мін. 6 символів) *" Style="{StaticResource FieldLabel}"/>
-                                    <PasswordBox x:Name="NewPasswordBox" Height="34" VerticalContentAlignment="Center" Padding="8,0"/>
+                                    <PasswordBox x:Name="NewPasswordBox"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
                                     <TextBlock Text="Підтвердження нового пароля *" Style="{StaticResource FieldLabel}"/>
-                                    <PasswordBox x:Name="ConfirmPasswordBox" Height="34" VerticalContentAlignment="Center" Padding="8,0"/>
+                                    <PasswordBox x:Name="ConfirmPasswordBox"/>
                                 </StackPanel>
                             </Grid>
 
@@ -1209,7 +1168,7 @@
                     <!-- Тема оформлення -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Тема оформлення" FontWeight="Bold" FontSize="15" Margin="0,0,0,12"/>
+                            <TextBlock Text="Тема оформлення" FontWeight="Bold" FontSize="{StaticResource FontSize.Subtitle}" Margin="0,0,0,12"/>
                             <!-- Tag — назва теми з AppTheme; код просто перебирає ці перемикачі -->
                             <StackPanel x:Name="ThemeOptions">
                                 <RadioButton GroupName="Theme" Tag="System" Content="Як у Windows (світла або сіра темна)" Margin="0,0,0,8" Checked="ThemeRadio_Checked"/>
@@ -1219,7 +1178,7 @@
                                 <RadioButton GroupName="Theme" Tag="DarkBlue" Content="Темно-синя" Margin="0,0,0,8" Checked="ThemeRadio_Checked"/>
                             </StackPanel>
                             <TextBlock Text="Вибір запам'ятовується для вашого користувача Windows і діє в усіх вікнах програми."
-                                       Foreground="{DynamicResource Brush.TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                       Foreground="{DynamicResource Brush.TextMuted}" FontSize="{StaticResource FontSize.Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
