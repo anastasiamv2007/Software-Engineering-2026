@@ -363,3 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 
 docs/*
+# Локальний скрипт збірки MSI (лише для себе)
+build-msi.bat

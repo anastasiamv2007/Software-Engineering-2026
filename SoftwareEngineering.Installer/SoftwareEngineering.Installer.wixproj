@@ -1,0 +1,13 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>Planora</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <PublishDir>$(MSBuildThisFileDirectory)..\publish\</PublishDir>
+    <DefineConstants>PublishDir=$(PublishDir)</DefineConstants>
+  </PropertyGroup>
+
+  <!-- Перед збиранням MSI: зібрати Planora разом із .NET runtime у папку publish -->
+  <Target Name="PublishApp" BeforeTargets="BeforeBuild">
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\SoftwareEngineering.Client\SoftwareEngineering.Client.csproj&quot; -c Release -r win-x64 --self-contained true -o &quot;$(PublishDir)&quot;" />
+  </Target>
+</Project>
