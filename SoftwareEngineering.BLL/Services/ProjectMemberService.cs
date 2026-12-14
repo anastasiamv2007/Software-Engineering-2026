@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -14,9 +15,12 @@ public class ProjectMemberService : BaseService, IProjectMemberService
 
     private readonly IProjectRepository projectRepository;
     private readonly IUserRepository userRepository;
+    private readonly IActivityRecorder activity;
 
-    public ProjectMemberService(IProjectRepository projectRepository, IUserRepository userRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public ProjectMemberService(IProjectRepository projectRepository, IUserRepository userRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.projectRepository = projectRepository;
         this.userRepository = userRepository;
     }
@@ -30,11 +34,11 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             return this.Fail(ErrorType.Validation, "Введіть коректний email користувача.");
         }
 
-        // 1. Діє Owner проєкту
+        // 1. Діє керівник проєкту: власник або співвласник
         var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
-        if (currentRole != ProjectRole.Owner)
+        if (!ProjectPermissions.IsManager(currentRole))
         {
-            return this.Fail(ErrorType.Forbidden, "Тільки власник проєкту може додавати співвиконавців.");
+            return this.Fail(ErrorType.Forbidden, "Додавати учасників можуть лише власник і співвласники проєкту.");
         }
 
         // 2. Користувач з таким email існує
@@ -72,6 +76,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             targetUser.Id,
             normalizedEmail,
             projectId);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberAdded, currentUserId) { TargetUserId = targetUser.Id });
 
         return Result.Ok();
     }
@@ -131,11 +136,11 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             return this.Fail(ErrorType.Validation, "Не вказано проєкт, учасника або користувача.");
         }
 
-        // 1. Діє Owner
+        // 1. Діє керівник проєкту
         var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
-        if (currentRole != ProjectRole.Owner)
+        if (!ProjectPermissions.IsManager(currentRole))
         {
-            return this.Fail(ErrorType.Forbidden, "Тільки власник проєкту може видаляти учасників.");
+            return this.Fail(ErrorType.Forbidden, "Вилучати учасників можуть лише власник і співвласники проєкту.");
         }
 
         // 2. Учасник існує
@@ -145,32 +150,83 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             return this.Fail(ErrorType.NotFound, "Учасника в цьому проєкті не знайдено.");
         }
 
-        // 3. Owner не видаляє сам себе
+        // 3. Себе не вилучають: співвласник для цього має «Покинути проєкт», власник спершу передає власність
         if (memberId == currentUserId)
         {
-            return this.Fail(ErrorType.Validation, "Ви не можете видалити самого себе: спершу передайте власність.");
+            return this.Fail(
+                ErrorType.Validation,
+                ProjectPermissions.IsOwner(currentRole)
+                    ? "Ви не можете видалити самого себе: спершу передайте власність."
+                    : "Ви не можете вилучити самого себе. Скористайтеся «Покинути проєкт».");
         }
 
-        // 4. Одна транзакція в репозиторії: учасник, виконавець у задачах, власник задач
+        // 4. Власника не вилучає ніхто; співвласник не вилучає інших співвласників
+        if (!ProjectPermissions.CanManageMember(currentRole, memberRole.Value))
+        {
+            return memberRole == ProjectRole.Owner
+                ? this.Fail(ErrorType.Validation, "Власника проєкту вилучити не можна.")
+                : this.Fail(ErrorType.Forbidden, "Співвласника може вилучити лише власник проєкту.");
+        }
+
+        // 5. Одна транзакція в репозиторії: учасник, виконавець у задачах, власник задач
         var reassigned = await this.projectRepository.RemoveMemberAsync(projectId, memberId);
 
         this.Logger.Information(
-            "Owner {UserId} видалив учасника {MemberId} з проєкту {ProjectId}; перепризначено задач: {Count}",
+            "{Role} {UserId} видалив учасника {MemberId} з проєкту {ProjectId}; перепризначено задач: {Count}",
+            currentRole.Value,
             currentUserId,
             memberId,
             projectId,
             reassigned);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberRemoved, currentUserId) { TargetUserId = memberId });
 
         return Result.Ok();
     }
 
+    public async Task<Result> LeaveProjectAsync(Guid projectId, Guid currentUserId)
+    {
+        if (projectId == Guid.Empty || currentUserId == Guid.Empty)
+        {
+            return this.Fail(ErrorType.Validation, "Не вказано проєкт або користувача.");
+        }
+
+        // 1. Користувач є учасником проєкту
+        var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
+        if (currentRole is null)
+        {
+            return this.Fail(ErrorType.NotFound, "Ви не є учасником цього проєкту.");
+        }
+
+        // 2. Головний власник вийти не може (інакше projects.owner_id лишився б на ньому) — спершу передає власність.
+        //    Співвласник виходить, як будь-який учасник: власник у проєкті лишається завжди.
+        if (!ProjectPermissions.CanLeave(currentRole))
+        {
+            return this.Fail(
+                ErrorType.Validation,
+                "Власник проєкту не може вийти. Спершу передайте власність іншому учаснику (кнопка «Передати власність»).");
+        }
+
+        // 3. Та сама транзакція в репозиторії, що і при вилученні (#50):
+        // видаляє учасника з проєкту та знімає його з завдань
+        var reassigned = await this.projectRepository.RemoveMemberAsync(projectId, currentUserId);
+
+        this.Logger.Information(
+            "Користувач {UserId} (роль {Role}) покинув проєкт {ProjectId}; перепризначено задач: {Count}",
+            currentUserId,
+            currentRole.Value,
+            projectId,
+            reassigned);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.MemberLeft, currentUserId) { TargetUserId = currentUserId });
+
+        return Result.Ok();
+    }
     public async Task<Result> ChangeRoleAsync(Guid projectId, Guid memberId, ProjectRole newRole, Guid currentUserId)
     {
-        // 1. Діє Owner
+        // 1. Діє керівник проєкту
         var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
-        if (currentRole != ProjectRole.Owner)
+        if (!ProjectPermissions.IsManager(currentRole))
         {
-            return this.Fail(ErrorType.Forbidden, "Тільки власник проєкту може змінювати ролі учасників.");
+            return this.Fail(ErrorType.Forbidden, "Змінювати ролі можуть лише власник і співвласники проєкту.");
         }
 
         // 2. Свою роль змінювати не можна
@@ -179,10 +235,10 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             return this.Fail(ErrorType.Validation, "Ви не можете змінювати власну роль.");
         }
 
-        // 3. Owner передається лише через «Передати власність»
-        if (newRole is not (ProjectRole.CoExecutor or ProjectRole.Reviewer))
+        // 3. Видати можна співвласника, співвиконавця або читача; власник передається лише через «Передати власність»
+        if (!ProjectPermissions.CanGrantRole(currentRole, newRole))
         {
-            return this.Fail(ErrorType.Validation, "Нова роль може бути лише Співвиконавець або Читач.");
+            return this.Fail(ErrorType.Validation, "Нова роль може бути лише Співвласник, Співвиконавець або Читач.");
         }
 
         var oldRole = await this.projectRepository.GetMemberRoleAsync(projectId, memberId);
@@ -196,7 +252,13 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             return this.Fail(ErrorType.Validation, "Неможливо змінити роль власника проєкту.");
         }
 
-        // 4. Роль та сама — базу не змінюємо
+        // 4. Співвласник не змінює роль іншого співвласника — це може лише власник
+        if (!ProjectPermissions.CanManageMember(currentRole, oldRole.Value))
+        {
+            return this.Fail(ErrorType.Forbidden, "Роль співвласника може змінити лише власник проєкту.");
+        }
+
+        // 5. Роль та сама — базу не змінюємо
         if (oldRole == newRole)
         {
             return Result.Ok();
@@ -205,11 +267,18 @@ public class ProjectMemberService : BaseService, IProjectMemberService
         await this.projectRepository.UpdateMemberRoleAsync(projectId, memberId, newRole);
 
         this.Logger.Information(
-            "Роль {MemberId} у проєкті {ProjectId} змінено {OldRole} → {NewRole}",
+            "Користувач {UserId} змінив роль {MemberId} у проєкті {ProjectId}: {OldRole} → {NewRole}",
+            currentUserId,
             memberId,
             projectId,
             oldRole.Value,
             newRole);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.RoleChanged, currentUserId)
+        {
+            TargetUserId = memberId,
+            OldValue = oldRole.Value.ToString(),
+            NewValue = newRole.ToString(),
+        });
 
         return Result.Ok();
     }
@@ -218,7 +287,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
     {
         // 1. Діє поточний Owner проєкту
         var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
-        if (currentRole != ProjectRole.Owner)
+        if (!ProjectPermissions.IsOwner(currentRole))
         {
             return this.Fail(ErrorType.Forbidden, "Тільки власник проєкту може передавати права власності.");
         }
@@ -248,6 +317,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
             projectId,
             currentUserId,
             newOwnerId);
+        await this.activity.RecordAsync(new ActivityEvent(projectId, ActivityAction.OwnershipTransferred, currentUserId) { TargetUserId = newOwnerId });
 
         return Result.Ok();
     }
@@ -255,7 +325,7 @@ public class ProjectMemberService : BaseService, IProjectMemberService
     public async Task<Result<IReadOnlyList<ProjectMemberModel>>> GetTransferCandidatesAsync(Guid projectId, Guid currentUserId)
     {
         var currentRole = await this.projectRepository.GetMemberRoleAsync(projectId, currentUserId);
-        if (currentRole != ProjectRole.Owner)
+        if (!ProjectPermissions.IsOwner(currentRole))
         {
             return this.Fail<IReadOnlyList<ProjectMemberModel>>(
                 ErrorType.Forbidden,

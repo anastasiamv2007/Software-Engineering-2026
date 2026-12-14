@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -14,9 +15,12 @@ public class SubtaskService : BaseService, ISubtaskService
     private readonly ISubtaskRepository subtaskRepository;
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
+    private readonly IActivityRecorder activity;
 
-    public SubtaskService(ISubtaskRepository subtaskRepository, ITaskRepository taskRepository, IProjectRepository projectRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public SubtaskService(ISubtaskRepository subtaskRepository, ITaskRepository taskRepository, IProjectRepository projectRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.subtaskRepository = subtaskRepository;
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
@@ -59,9 +63,9 @@ public class SubtaskService : BaseService, ISubtaskService
             return this.Fail<SubtaskModel>(error.Type, error.Message);
         }
 
-        if (!access.CanEdit)
+        if (!access.CanAdd)
         {
-            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Додавати підзадачі можуть лише учасники проєкту та виконавець завдання.");
+            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Додавати підзадачі можуть власник, співвласники та співвиконавці проєкту.");
         }
 
         var subtask = new Subtask
@@ -74,6 +78,7 @@ public class SubtaskService : BaseService, ISubtaskService
 
         await this.subtaskRepository.AddAsync(subtask);
         this.Logger.Information("Користувач {UserId} створив підзадачу {SubtaskId} для завдання {TaskId}", currentUserId, subtask.Id, taskId);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.SubtaskAdded, currentUserId) with { NewValue = subtask.Title });
 
         return Result.Ok(ToModel(subtask));
     }
@@ -92,9 +97,9 @@ public class SubtaskService : BaseService, ISubtaskService
             return this.Fail<SubtaskModel>(error.Type, error.Message);
         }
 
-        if (!access.CanEdit)
+        if (!access.CanTick)
         {
-            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Відмічати підзадачі можуть лише учасники проєкту та виконавець завдання.");
+            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Відмічати підзадачі можуть керівники й співвиконавці проєкту, а Читач — лише у завданні, де він виконавець.");
         }
 
         if (subtask.IsCompleted == isCompleted)
@@ -109,6 +114,11 @@ public class SubtaskService : BaseService, ISubtaskService
             currentUserId,
             subtaskId,
             isCompleted);
+        await this.activity.RecordAsync(
+            ActivityEvent.ForTask(access.Task!, isCompleted ? ActivityAction.SubtaskCompleted : ActivityAction.SubtaskReopened, currentUserId) with
+            {
+                NewValue = subtask.Title,
+            });
 
         return Result.Ok(ToModel(subtask));
     }
@@ -129,11 +139,12 @@ public class SubtaskService : BaseService, ISubtaskService
 
         if (!access.CanManage)
         {
-            return this.Fail(ErrorType.Forbidden, "Видаляти підзадачі може лише автор завдання або власник проєкту.");
+            return this.Fail(ErrorType.Forbidden, "Видаляти підзадачі може лише автор завдання, власник або співвласник проєкту.");
         }
 
         await this.subtaskRepository.DeleteAsync(subtaskId);
         this.Logger.Information("Користувач {UserId} видалив підзадачу {SubtaskId}", currentUserId, subtaskId);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(access.Task!, ActivityAction.SubtaskDeleted, currentUserId) with { OldValue = subtask.Title });
 
         return Result.Ok();
     }
@@ -171,13 +182,17 @@ public class SubtaskService : BaseService, ISubtaskService
 
         return new TaskAccess(
             CanView: role != null || isTaskOwner || isAssignee,
-            CanEdit: role is ProjectRole.Owner or ProjectRole.CoExecutor || isTaskOwner || isAssignee,
-            CanManage: role == ProjectRole.Owner || isTaskOwner,
-            Error: null);
+            CanAdd: ProjectPermissions.CanAddSubtasks(role),
+            CanTick: ProjectPermissions.CanProgressTask(role, isAssignee),
+            CanManage: ProjectPermissions.IsManager(role) || isTaskOwner,
+            Error: null,
+            Task: task);
     }
 
-    private sealed record TaskAccess(bool CanView, bool CanEdit, bool CanManage, Error? Error)
+    // Task — саме завдання (для запису в історію змін), щоб не читати його з БД вдруге
+    // CanAdd — додати підзадачу; CanTick — відмітити виконання (Читачу — лише в призначеному йому завданні)
+    private sealed record TaskAccess(bool CanView, bool CanAdd, bool CanTick, bool CanManage, Error? Error, TaskItem? Task = null)
     {
-        public static TaskAccess Failed(ErrorType type, string message) => new(false, false, false, new Error(type, message));
+        public static TaskAccess Failed(ErrorType type, string message) => new(false, false, false, false, new Error(type, message));
     }
 }

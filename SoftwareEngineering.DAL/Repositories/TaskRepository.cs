@@ -43,10 +43,23 @@ public class TaskRepository : ITaskRepository
     public async Task<IReadOnlyList<TaskItem>> GetByUserAsync(Guid userId)
     {
         await using var context = await this.contextFactory.CreateDbContextAsync();
+        // Project — для колонки «Проєкт» і фільтра за проєктом у списку завдань
         return await context.Tasks
             .AsNoTracking()
+            .Include(task => task.Project)
             .Include(task => task.Category)
             .Where(task => task.Project.OwnerId == userId || task.Project.Members.Any(member => member.UserId == userId))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetAssignedToUserAsync(Guid userId)
+    {
+        await using var context = await this.contextFactory.CreateDbContextAsync();
+        return await context.Tasks
+            .AsNoTracking()
+            .Include(task => task.Project)
+            .Include(task => task.Category)
+            .Where(task => task.AssigneeId == userId)
             .ToListAsync();
     }
 

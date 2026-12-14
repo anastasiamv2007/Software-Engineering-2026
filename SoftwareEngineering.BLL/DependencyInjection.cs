@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using SoftwareEngineering.BLL.Activity;
 using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Services;
 using SoftwareEngineering.DAL;
@@ -23,6 +24,10 @@ public static class DependencyInjection
         services.AddScoped<IReviewService, ReviewService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IStatisticsService, StatisticsService>();
+
+        // Історія змін: запис (у кожному сервісі після успішної дії) і читання
+        services.AddScoped<IActivityRecorder, ActivityRecorder>();
+        services.AddScoped<IActivityLogService, ActivityLogService>();
         return services;
     }
 }

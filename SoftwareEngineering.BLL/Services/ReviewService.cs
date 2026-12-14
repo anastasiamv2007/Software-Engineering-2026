@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -12,12 +13,16 @@ public class ReviewService : BaseService, IReviewService
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
     private readonly ICommentRepository commentRepository;
+    private readonly IActivityRecorder activity;
 
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
     public ReviewService(
         ITaskRepository taskRepository,
         IProjectRepository projectRepository,
-        ICommentRepository commentRepository)
+        ICommentRepository commentRepository,
+        IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.taskRepository = taskRepository ?? throw new ArgumentNullException(nameof(taskRepository));
         this.projectRepository = projectRepository ?? throw new ArgumentNullException(nameof(projectRepository));
         this.commentRepository = commentRepository ?? throw new ArgumentNullException(nameof(commentRepository));
@@ -42,10 +47,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        var canSubmit = role is ProjectRole.Owner or ProjectRole.CoExecutor || task.AssigneeId == currentUserId;
-        if (!canSubmit)
+        if (!ProjectPermissions.CanProgressTask(role, task.AssigneeId == currentUserId))
         {
-            return this.Fail(ErrorType.Forbidden, "Лише співвиконавець або власник проєкту може відправити завдання на перевірку.");
+            return this.Fail(ErrorType.Forbidden, "Відправити на перевірку можуть керівники й співвиконавці проєкту, а Читач — лише завдання, де він виконавець.");
         }
 
         if (task.Status is not (TaskItemStatus.Todo or TaskItemStatus.InProgress or TaskItemStatus.NeedsRevision))
@@ -65,6 +69,7 @@ public class ReviewService : BaseService, IReviewService
             currentUserId,
             oldStatus,
             task.Status);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.SubmittedForReview, currentUserId));
 
         return Result.Ok();
     }
@@ -88,9 +93,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.Reviewer))
+        if (!ProjectPermissions.CanReview(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Лише власник проєкту або рецензент може прийняти завдання.");
+            return this.Fail(ErrorType.Forbidden, "Лише власник, співвласник або рецензент може прийняти завдання.");
         }
 
         if (task.Status != TaskItemStatus.InReview)
@@ -106,6 +111,7 @@ public class ReviewService : BaseService, IReviewService
             taskId,
             currentUserId,
             role);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.Approved, currentUserId) with { TargetUserId = task.AssigneeId });
 
         return Result.Ok();
     }
@@ -140,9 +146,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.Reviewer))
+        if (!ProjectPermissions.CanReview(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Лише власник проєкту або рецензент може повернути завдання на доопрацювання.");
+            return this.Fail(ErrorType.Forbidden, "Лише власник, співвласник або рецензент може повернути завдання на доопрацювання.");
         }
 
         if (task.Status != TaskItemStatus.InReview)
@@ -167,6 +173,11 @@ public class ReviewService : BaseService, IReviewService
             taskId,
             currentUserId,
             role);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(task, ActivityAction.ReturnedForRevision, currentUserId) with
+        {
+            TargetUserId = task.AssigneeId,
+            NewValue = trimmedComment,
+        });
 
         return Result.Ok();
     }
@@ -194,7 +205,7 @@ public class ReviewService : BaseService, IReviewService
                 roleByProject[task.ProjectId] = role;
             }
 
-            if (role is ProjectRole.Owner or ProjectRole.Reviewer)
+            if (ProjectPermissions.CanReview(role))
             {
                 queue.Add(new ReviewTaskItemModel
                 {

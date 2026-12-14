@@ -20,6 +20,11 @@ public interface ITaskRepository
     Task<IReadOnlyList<TaskItem>> GetByUserAsync(Guid userId);
 
     /// <summary>
+    /// Усі завдання з усіх проєктів, призначені конкретному користувачеві (разом із проєктом та категорією).
+    /// </summary>
+    Task<IReadOnlyList<TaskItem>> GetAssignedToUserAsync(Guid userId);
+
+    /// <summary>
     /// Завдання разом із проєктом, учасниками, власником, виконавцем, категорією, підзадачами та коментарями.
     /// </summary>
     Task<TaskItem?> GetDetailsAsync(Guid id);

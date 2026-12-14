@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IActivityLogRepository, ActivityLogRepository>();
         return services;
     }
 }

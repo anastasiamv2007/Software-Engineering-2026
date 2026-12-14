@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -13,9 +14,12 @@ public class ProjectService : BaseService, IProjectService
     private const int MaxNameLength = 150;
 
     private readonly IProjectRepository projectRepository;
+    private readonly IActivityRecorder activity;
 
-    public ProjectService(IProjectRepository projectRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public ProjectService(IProjectRepository projectRepository, IActivityRecorder? activity = null)
     {
+        this.activity = activity ?? NoActivityRecorder.Instance;
         this.projectRepository = projectRepository;
     }
 
@@ -27,7 +31,16 @@ public class ProjectService : BaseService, IProjectService
         }
 
         var projects = await this.projectRepository.GetAllByUserIdAsync(userId);
-        IReadOnlyList<ProjectModel> models = projects.Select(ToModel).ToList();
+        IReadOnlyList<ProjectModel> models = projects
+            .Select(project =>
+            {
+                var model = ToModel(project);
+                model.CurrentUserRole = project.OwnerId == userId
+                    ? ProjectRole.Owner
+                    : project.Members.FirstOrDefault(member => member.UserId == userId)?.Role;
+                return model;
+            })
+            .ToList();
         return Result.Ok(models);
     }
 
@@ -88,9 +101,11 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.NotFound, "Проєкт не знайдено.");
         }
 
-        if (project.OwnerId != currentUserId)
+        // Перейменувати можуть керівники: власник і співвласники
+        var role = await this.projectRepository.GetMemberRoleAsync(project.Id, currentUserId);
+        if (!ProjectPermissions.IsManager(role))
         {
-            return this.Fail(ErrorType.Forbidden, "Редагувати проєкт може лише його власник.");
+            return this.Fail(ErrorType.Forbidden, "Редагувати проєкт можуть лише власник і співвласники.");
         }
 
         var trimmedName = model.Name.Trim();
@@ -102,10 +117,15 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.Duplicate, "Проєкт з такою назвою вже існує.");
         }
 
+        var oldName = project.Name;
         project.Name = trimmedName;
         await this.projectRepository.UpdateAsync(project);
 
         this.Logger.Information("Оновлено проєкт {ProjectId}: нова назва {ProjectName}", model.Id, trimmedName);
+        if (oldName != trimmedName)
+        {
+            await this.activity.RecordAsync(new ActivityEvent(project.Id, ActivityAction.ProjectRenamed, currentUserId) { OldValue = oldName, NewValue = trimmedName });
+        }
         return Result.Ok();
     }
 
@@ -117,7 +137,7 @@ public class ProjectService : BaseService, IProjectService
             return this.Fail(ErrorType.NotFound, "Проєкт не знайдено.");
         }
 
-        // Видалення каскадно прибирає всі завдання проєкту, тому дозволено лише власнику
+        // Видалення каскадно прибирає всі завдання проєкту, тому дозволено лише головному власнику (не співвласникам)
         if (project.OwnerId != currentUserId)
         {
             return this.Fail(ErrorType.Forbidden, "Видалити проєкт може лише його власник.");
@@ -128,28 +148,27 @@ public class ProjectService : BaseService, IProjectService
         return Result.Ok();
     }
 
-    public async Task<Result<ProjectModel>> GetOrCreateByNameAsync(string name, Guid ownerId)
+    public async Task<Result<IReadOnlyList<ProjectModel>>> GetProjectsForNewTaskAsync(Guid userId)
     {
-        var nameError = ValidateName(name);
-        if (nameError is not null)
+        if (userId == Guid.Empty)
         {
-            return this.Fail<ProjectModel>(ErrorType.Validation, nameError);
+            return this.Fail<IReadOnlyList<ProjectModel>>(ErrorType.Validation, "Ідентифікатор користувача не вказано.");
         }
 
-        if (ownerId == Guid.Empty)
+        var projects = await this.projectRepository.GetAllByUserIdAsync(userId);
+        var allowed = new List<ProjectModel>();
+        foreach (var project in projects)
         {
-            return this.Fail<ProjectModel>(ErrorType.Validation, "Не вказано власника проєкту.");
+            // Те саме правило, що перевіряє TaskService.CreateAsync, тож у списку немає проєктів, де створення відхилять
+            var role = await this.projectRepository.GetMemberRoleAsync(project.Id, userId);
+            if (ProjectPermissions.CanCreateTasks(role))
+            {
+                allowed.Add(ToModel(project));
+            }
         }
 
-        var trimmedName = name.Trim();
-        var existing = await this.projectRepository.FindByNameAsync(trimmedName);
-        if (existing is not null)
-        {
-            return Result.Ok(ToModel(existing));
-        }
-
-        var project = await this.AddProjectAsync(trimmedName, ownerId);
-        return Result.Ok(ToModel(project));
+        IReadOnlyList<ProjectModel> ordered = allowed.OrderBy(project => project.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return Result.Ok(ordered);
     }
 
     private static string? ValidateName(string? name)

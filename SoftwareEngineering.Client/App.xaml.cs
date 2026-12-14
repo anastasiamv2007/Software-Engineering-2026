@@ -3,6 +3,9 @@ using Serilog;
 using SoftwareEngineering.BLL;
 using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Services;
+using SoftwareEngineering.ViewModels.Activity;
+using SoftwareEngineering.ViewModels.Services;
+using SoftwareEngineering.ViewModels.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -27,6 +30,9 @@ public partial class App : Application
         base.OnStartup(e);
         ConfigureLogging();
         RegisterGlobalExceptionHandlers();
+
+        // Тема — до першого вікна, щоб воно одразу відкрилось у потрібних кольорах
+        ThemeManager.Initialize();
 
         // Завжди починаємо з вибору бази: звідти вже відкривається вікно логіну
         ShowDatabaseSelection();
@@ -55,6 +61,14 @@ public partial class App : Application
 
         services.AddSingleton<UserSession>();
         services.AddSingleton<IUserSession>(sp => sp.GetRequiredService<UserSession>());
+
+        // MVVM: ViewModel отримують сервіси через DI так само, як вікна; повідомлення — через IDialogService
+        services.AddSingleton<IDialogService, DialogService>();
+        services.AddTransient<ActivityViewModel>();
+        services.AddTransient<TasksViewModel>();
+
+        // Годинник для обмеження частоти оновлень (у тестах підміняється «ручним» часом)
+        services.AddSingleton(TimeProvider.System);
 
         // Реєстрація вікон
         services.AddTransient<LoginWindow>();
@@ -151,6 +165,18 @@ public partial class App : Application
 
         // Вхід уже виконано: якщо зберегти не вдалося (причина вже в Seq), користувач просто увійде без «Запам'ятати мене»
         setupService.RememberSession(connectionId, session.Value!);
+    }
+
+    /// <summary>
+    /// Після зміни пароля: якщо на цьому комп'ютері збережено вхід цього користувача, перевипускаємо його
+    /// з новим відбитком пароля. Інакше наступний запуск попросив би увійти, хоча пароль щойно підтверджено.
+    /// </summary>
+    public async Task RefreshRememberedSessionAsync(Guid userId)
+    {
+        if (CurrentConnectionId is { } connectionId && setupService.GetRememberedSession(connectionId)?.UserId == userId)
+        {
+            await UpdateRememberedSessionAsync(userId, remember: true);
+        }
     }
 
     private void ForgetCurrentSession()

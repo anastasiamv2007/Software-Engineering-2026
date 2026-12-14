@@ -1,4 +1,5 @@
-﻿using SoftwareEngineering.BLL.Interfaces;
+﻿using SoftwareEngineering.BLL.Activity;
+using SoftwareEngineering.BLL.Interfaces;
 using SoftwareEngineering.BLL.Models;
 using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.DAL.Entities;
@@ -21,12 +22,19 @@ public class TaskService : BaseService, ITaskService
     private readonly ITaskRepository taskRepository;
     private readonly IProjectRepository projectRepository;
     private readonly ICategoryRepository categoryRepository;
+    private readonly IActivityRecorder activity;
 
-    public TaskService(ITaskRepository taskRepository, IProjectRepository projectRepository, ICategoryRepository categoryRepository)
+    // activity необов'язковий: DI передає справжній журнал, а тести, яким історія не важлива, можуть його не задавати
+    public TaskService(
+        ITaskRepository taskRepository,
+        IProjectRepository projectRepository,
+        ICategoryRepository categoryRepository,
+        IActivityRecorder? activity = null)
     {
         this.taskRepository = taskRepository;
         this.projectRepository = projectRepository;
         this.categoryRepository = categoryRepository;
+        this.activity = activity ?? NoActivityRecorder.Instance;
     }
 
     public async Task<Result<IReadOnlyList<TaskModel>>> GetAllAsync()
@@ -46,6 +54,78 @@ public class TaskService : BaseService, ITaskService
         var entities = await this.taskRepository.GetByUserAsync(userId);
         IReadOnlyList<TaskModel> models = entities.Select(ToModel).ToList();
         return Result.Ok(models);
+    }
+
+    public async Task<Result<MyWorkModel>> GetMyWorkAsync(Guid userId, DateTime? asOfUtc = null)
+    {
+        if (userId == Guid.Empty)
+        {
+            return this.Fail<MyWorkModel>(ErrorType.Validation, "Ідентифікатор користувача не вказано.");
+        }
+
+        var nowUtc = (asOfUtc ?? DateTime.UtcNow).ToUniversalTime();
+        var localToday = nowUtc.ToLocalTime().Date;
+
+        var entities = await this.taskRepository.GetAssignedToUserAsync(userId);
+        var models = entities.Select(ToModel).ToList();
+
+        var overdue = new List<TaskModel>();
+        var today = new List<TaskModel>();
+        var upcoming = new List<TaskModel>();
+        var done = new List<TaskModel>();
+        var needsRevision = new List<TaskModel>();
+
+        foreach (var task in models.OrderBy(t => t.Deadline ?? DateTime.MaxValue).ThenBy(t => t.Priority))
+        {
+            if (task.Status == TaskItemStatus.Done)
+            {
+                done.Add(task);
+                continue;
+            }
+
+            if (task.Status == TaskItemStatus.NeedsRevision)
+            {
+                needsRevision.Add(task);
+            }
+
+            if (!task.Deadline.HasValue)
+            {
+                upcoming.Add(task);
+                continue;
+            }
+
+            var deadlineUtc = task.Deadline.Value.ToUniversalTime();
+            if (deadlineUtc < nowUtc)
+            {
+                overdue.Add(task);
+            }
+            else if (deadlineUtc.ToLocalTime().Date == localToday)
+            {
+                today.Add(task);
+            }
+            else
+            {
+                upcoming.Add(task);
+            }
+        }
+
+        this.Logger.Information(
+            "Завантажено «Моя робота» для {UserId}: прострочені={Overdue}, сьогодні={Today}, найближчі={Upcoming}, виконано={Done}, доопрацювання={NeedsRevision}",
+            userId,
+            overdue.Count,
+            today.Count,
+            upcoming.Count,
+            done.Count,
+            needsRevision.Count);
+
+        return Result.Ok(new MyWorkModel
+        {
+            Overdue = overdue,
+            Today = today,
+            Upcoming = upcoming,
+            Done = done,
+            NeedsRevision = needsRevision,
+        });
     }
 
     public async Task<Result<TaskDetailsModel>> GetDetailsAsync(Guid taskId, Guid currentUserId)
@@ -101,8 +181,10 @@ public class TaskService : BaseService, ITaskService
             CommentsCount = entity.Comments.Count,
             Members = members,
             CurrentUserRole = role,
-            CanEdit = role is ProjectRole.Owner or ProjectRole.CoExecutor || entity.OwnerId == currentUserId,
+            CanEdit = ProjectPermissions.CanCreateTasks(role) || entity.OwnerId == currentUserId,
             CanDeleteOrChangeDeadline = CanManage(entity, currentUserId, role),
+            CanProgress = ProjectPermissions.CanProgressTask(role, entity.AssigneeId == currentUserId),
+            CanAddSubtasks = ProjectPermissions.CanAddSubtasks(role),
         });
     }
 
@@ -115,9 +197,9 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(model.ProjectId, model.OwnerId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
-            return this.Fail<TaskModel>(ErrorType.Forbidden, "Створювати завдання можуть лише власник проєкту та співвиконавці.");
+            return this.Fail<TaskModel>(ErrorType.Forbidden, "Створювати завдання можуть лише власник, співвласники та співвиконавці проєкту.");
         }
 
         if (!await this.CategoryExistsAsync(model.CategoryId))
@@ -127,6 +209,7 @@ public class TaskService : BaseService, ITaskService
 
         var entity = BuildEntity(model);
         await this.taskRepository.AddAsync(entity, NextTaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.TaskCreated, model.OwnerId));
 
         this.Logger.Information(
             "Користувач {UserId} створив завдання {TaskId} ({TaskCode}) у проєкті {ProjectId}",
@@ -171,7 +254,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (entity.OwnerId != currentUserId && role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (entity.OwnerId != currentUserId && !ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Редагувати завдання можуть лише власник проєкту та співвиконавці.");
         }
@@ -187,6 +270,15 @@ public class TaskService : BaseService, ITaskService
             return this.Fail<TaskModel>(ErrorType.NotFound, CategoryNotFoundMessage);
         }
 
+        var before = new TaskItem
+        {
+            Title = entity.Title,
+            Description = entity.Description,
+            Deadline = entity.Deadline,
+            Priority = entity.Priority,
+            CategoryId = entity.CategoryId,
+        };
+
         entity.Title = model.Title.Trim();
         entity.Description = model.Description;
         entity.Deadline = newDeadline;
@@ -195,6 +287,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.UpdateAsync(entity);
         this.Logger.Information("Користувач {UserId} відредагував завдання {TaskId}", currentUserId, entity.Id);
+        await this.RecordEditAsync(before, entity, currentUserId);
 
         return Result.Ok(ToModel(entity));
     }
@@ -224,6 +317,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.DeleteAsync(entity);
         this.Logger.Information("Користувач {UserId} видалив завдання {TaskId} ({TaskCode})", currentUserId, entity.Id, entity.TaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForDeletedTask(entity, currentUserId));
 
         return Result.Ok(ToModel(entity));
     }
@@ -248,6 +342,7 @@ public class TaskService : BaseService, ITaskService
 
         await this.taskRepository.DeleteAsync(taskId);
         this.Logger.Information("Користувач {UserId} видалив спільне завдання {TaskId}", currentUserId, taskId);
+        await this.activity.RecordAsync(ActivityEvent.ForDeletedTask(task, currentUserId));
 
         return Result.Ok();
     }
@@ -291,6 +386,11 @@ public class TaskService : BaseService, ITaskService
             taskId,
             oldDeadline,
             entity.Deadline);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.DeadlineChanged, currentUserId) with
+        {
+            OldValue = ActivityEvent.FormatDate(oldDeadline),
+            NewValue = ActivityEvent.FormatDate(entity.Deadline),
+        });
 
         return Result.Ok(ToModel(entity));
     }
@@ -313,11 +413,11 @@ public class TaskService : BaseService, ITaskService
             return this.Fail<TaskModel>(ErrorType.NotFound, TaskNotFoundMessage);
         }
 
-        // Статус, як і інші поля, змінюють учасники проєкту; призначений виконавець — також
+        // Статус змінюють керівники й співвиконавці; Читач — лише у завданні, де він виконавець
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (entity.AssigneeId != currentUserId && entity.OwnerId != currentUserId && role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanProgressTask(role, entity.AssigneeId == currentUserId))
         {
-            return this.Fail<TaskModel>(ErrorType.Forbidden, "Оновлювати прогрес можуть лише учасники проєкту.");
+            return this.Fail<TaskModel>(ErrorType.Forbidden, "Оновлювати прогрес можуть керівники й співвиконавці проєкту, а Читач — лише у завданні, де він виконавець.");
         }
 
         if (entity.Status == newStatus)
@@ -335,6 +435,11 @@ public class TaskService : BaseService, ITaskService
             taskId,
             oldStatus,
             newStatus);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, ActivityAction.StatusChanged, currentUserId) with
+        {
+            OldValue = oldStatus.ToString(),
+            NewValue = newStatus.ToString(),
+        });
 
         return Result.Ok(ToModel(entity));
     }
@@ -358,7 +463,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Призначати виконавця можуть лише власник проєкту та співвиконавці.");
         }
@@ -373,8 +478,15 @@ public class TaskService : BaseService, ITaskService
             return Result.Ok(ToModel(entity));
         }
 
+        var previousAssigneeId = entity.AssigneeId;
         entity.AssigneeId = assigneeId;
         await this.taskRepository.UpdateAsync(entity);
+
+        // «Кого стосується» — новий виконавець (його сповіщатимемо), а при знятті — той, кого зняли
+        await this.activity.RecordAsync(ActivityEvent.ForTask(entity, assigneeId.HasValue ? ActivityAction.Assigned : ActivityAction.Unassigned, currentUserId) with
+        {
+            TargetUserId = assigneeId ?? previousAssigneeId,
+        });
 
         if (assigneeId.HasValue)
         {
@@ -402,7 +514,7 @@ public class TaskService : BaseService, ITaskService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<IReadOnlyList<AssigneeOptionModel>>(
                 ErrorType.Forbidden,
@@ -460,7 +572,7 @@ public class TaskService : BaseService, ITaskService
 
         // Права ті самі, що на створення: копія — це нове завдання в тому ж проєкті
         var role = await this.projectRepository.GetMemberRoleAsync(source.ProjectId, currentUserId);
-        if (role is not (ProjectRole.Owner or ProjectRole.CoExecutor))
+        if (!ProjectPermissions.CanCreateTasks(role))
         {
             return this.Fail<TaskModel>(ErrorType.Forbidden, "Копіювати завдання можуть лише власник проєкту та співвиконавці.");
         }
@@ -492,6 +604,10 @@ public class TaskService : BaseService, ITaskService
 
         // Завдання і його підзадачі записуються одним SaveChanges — або все, або нічого
         await this.taskRepository.AddAsync(copy, NextTaskCode);
+        await this.activity.RecordAsync(ActivityEvent.ForTask(copy, ActivityAction.TaskCopied, currentUserId) with
+        {
+            OldValue = ActivityEvent.DescribeTask(source),
+        });
 
         this.Logger.Information(
             "Користувач {UserId} скопіював завдання {SourceTaskId} → {NewTaskId} ({TaskCode}), підзадач: {SubtaskCount}",
@@ -520,9 +636,63 @@ public class TaskService : BaseService, ITaskService
         return $"{TaskCodePrefix}{maxNumber + 1}";
     }
 
+    /// <summary>
+    /// Одне редагування може змінити кілька полів — кожне стає окремою подією історії.
+    /// Текст опису в історію не пишемо (він може бути довгим), лише сам факт зміни.
+    /// </summary>
+    private async Task RecordEditAsync(TaskItem before, TaskItem after, Guid actorId)
+    {
+        if (before.Title != after.Title)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.TaskRenamed, actorId) with
+            {
+                OldValue = before.Title,
+                NewValue = after.Title,
+            });
+        }
+
+        if ((before.Description ?? string.Empty) != (after.Description ?? string.Empty))
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.DescriptionChanged, actorId));
+        }
+
+        if (before.Deadline != after.Deadline)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.DeadlineChanged, actorId) with
+            {
+                OldValue = ActivityEvent.FormatDate(before.Deadline),
+                NewValue = ActivityEvent.FormatDate(after.Deadline),
+            });
+        }
+
+        if (before.Priority != after.Priority)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.PriorityChanged, actorId) with
+            {
+                OldValue = before.Priority.ToString(),
+                NewValue = after.Priority.ToString(),
+            });
+        }
+
+        if (before.CategoryId != after.CategoryId)
+        {
+            await this.activity.RecordAsync(ActivityEvent.ForTask(after, ActivityAction.CategoryChanged, actorId) with
+            {
+                OldValue = await this.CategoryNameAsync(before.CategoryId),
+                NewValue = await this.CategoryNameAsync(after.CategoryId),
+            });
+        }
+    }
+
+    private async Task<string?> CategoryNameAsync(int? categoryId)
+    {
+        return categoryId.HasValue ? (await this.categoryRepository.GetByIdAsync(categoryId.Value))?.Name : null;
+    }
+
     private static bool CanManage(TaskItem task, Guid userId, ProjectRole? role)
     {
-        return task.OwnerId == userId || role == ProjectRole.Owner;
+        // Автор завдання або керівник проєкту (власник чи співвласник)
+        return task.OwnerId == userId || ProjectPermissions.IsManager(role);
     }
 
     /// <summary>
@@ -613,6 +783,7 @@ public class TaskService : BaseService, ITaskService
         {
             Id = entity.Id,
             ProjectId = entity.ProjectId,
+            ProjectName = entity.Project?.Name,
             TaskCode = entity.TaskCode,
             Title = entity.Title,
             Description = entity.Description,

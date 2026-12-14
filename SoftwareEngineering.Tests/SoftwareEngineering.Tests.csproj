@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SoftwareEngineering.BLL\SoftwareEngineering.BLL.csproj" />
     <ProjectReference Include="..\SoftwareEngineering.DAL\SoftwareEngineering.DAL.csproj" />
+    <ProjectReference Include="..\SoftwareEngineering.ViewModels\SoftwareEngineering.ViewModels.csproj" />
   </ItemGroup>
 
   <ItemGroup>
