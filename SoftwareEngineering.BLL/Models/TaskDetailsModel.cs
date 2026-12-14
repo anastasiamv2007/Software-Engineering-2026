@@ -43,6 +43,11 @@ public class TaskDetailsModel
     public bool CanEdit { get; set; }
 
     public bool CanDeleteOrChangeDeadline { get; set; }
+
+    // Оновити статус, відмітити підзадачі, відправити на перевірку (ProjectPermissions.CanProgressTask)
+    public bool CanProgress { get; set; }
+
+    public bool CanAddSubtasks { get; set; }
 }
 
 public class TaskMemberModel

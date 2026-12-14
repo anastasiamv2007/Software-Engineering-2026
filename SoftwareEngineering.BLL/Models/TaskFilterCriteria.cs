@@ -11,6 +11,11 @@ public class TaskFilterCriteria
     // Тип збігається з TaskModel.CategoryId (categories.id — int)
     public int? CategoryId { get; set; }
 
+    public Guid? ProjectId { get; set; }
+
+    // Пошук за входженням у назву або код завдання (без урахування регістру)
+    public string? SearchText { get; set; }
+
     public bool OnlyOverdue { get; set; }
 
     // Період за дедлайном (місцеві дати, обидві межі включно); можна задати лише одну межу

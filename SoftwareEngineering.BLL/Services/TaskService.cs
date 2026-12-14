@@ -183,6 +183,8 @@ public class TaskService : BaseService, ITaskService
             CurrentUserRole = role,
             CanEdit = ProjectPermissions.CanCreateTasks(role) || entity.OwnerId == currentUserId,
             CanDeleteOrChangeDeadline = CanManage(entity, currentUserId, role),
+            CanProgress = ProjectPermissions.CanProgressTask(role, entity.AssigneeId == currentUserId),
+            CanAddSubtasks = ProjectPermissions.CanAddSubtasks(role),
         });
     }
 
@@ -411,11 +413,11 @@ public class TaskService : BaseService, ITaskService
             return this.Fail<TaskModel>(ErrorType.NotFound, TaskNotFoundMessage);
         }
 
-        // Статус, як і інші поля, змінюють учасники проєкту; призначений виконавець — також
+        // Статус змінюють керівники й співвиконавці; Читач — лише у завданні, де він виконавець
         var role = await this.projectRepository.GetMemberRoleAsync(entity.ProjectId, currentUserId);
-        if (entity.AssigneeId != currentUserId && entity.OwnerId != currentUserId && !ProjectPermissions.CanCreateTasks(role))
+        if (!ProjectPermissions.CanProgressTask(role, entity.AssigneeId == currentUserId))
         {
-            return this.Fail<TaskModel>(ErrorType.Forbidden, "Оновлювати прогрес можуть лише учасники проєкту.");
+            return this.Fail<TaskModel>(ErrorType.Forbidden, "Оновлювати прогрес можуть керівники й співвиконавці проєкту, а Читач — лише у завданні, де він виконавець.");
         }
 
         if (entity.Status == newStatus)

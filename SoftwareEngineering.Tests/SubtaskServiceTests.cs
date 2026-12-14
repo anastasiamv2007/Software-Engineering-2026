@@ -144,8 +144,9 @@ public class SubtaskServiceTests
         this.subtaskRepositoryMock.Verify(repository => repository.UpdateAsync(It.Is<Subtask>(item => item.IsCompleted)), Times.Once);
     }
 
+    // Хто не в проєкті, той не виконавець: при виході чи вилученні з проєкту людину знімають із завдань
     [Fact]
-    public async Task SetCompletedAsync_AssigneeOutsideProject_IsAllowed()
+    public async Task SetCompletedAsync_AssigneeOutsideProject_ReturnsForbidden()
     {
         // Arrange
         this.SetRole(null);
@@ -156,7 +157,55 @@ public class SubtaskServiceTests
         var result = await service.SetCompletedAsync(this.subtask.Id, true, this.userId);
 
         // Assert
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+    }
+
+    // Читач (опис ролі в документації): відмічає підзадачі лише у завданні, де він виконавець
+    [Fact]
+    public async Task SetCompletedAsync_ReaderAssignee_MarksSubtask()
+    {
+        // Arrange
+        this.SetRole(ProjectRole.Reviewer);
+        this.task.AssigneeId = this.userId;
+        var service = this.CreateService();
+
+        // Act
+        var result = await service.SetCompletedAsync(this.subtask.Id, true, this.userId);
+
+        // Assert
         Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task SetCompletedAsync_ReaderNotAssignee_ReturnsForbidden()
+    {
+        // Arrange
+        this.SetRole(ProjectRole.Reviewer);
+        var service = this.CreateService();
+
+        // Act
+        var result = await service.SetCompletedAsync(this.subtask.Id, true, this.userId);
+
+        // Assert
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        this.subtaskRepositoryMock.Verify(repository => repository.UpdateAsync(It.IsAny<Subtask>()), Times.Never);
+    }
+
+    // Додавати підзадачі Читач не може навіть як виконавець — лише відмічати
+    [Fact]
+    public async Task AddAsync_ReaderAssignee_ReturnsForbidden()
+    {
+        // Arrange
+        this.SetRole(ProjectRole.Reviewer);
+        this.task.AssigneeId = this.userId;
+        var service = this.CreateService();
+
+        // Act
+        var result = await service.AddAsync(this.task.Id, "Нова підзадача", this.userId);
+
+        // Assert
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        this.subtaskRepositoryMock.Verify(repository => repository.AddAsync(It.IsAny<Subtask>()), Times.Never);
     }
 
     [Fact]
