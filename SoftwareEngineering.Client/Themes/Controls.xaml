@@ -76,14 +76,23 @@
     </Style>
 
     <!-- Поля вводу: власний шаблон з тим самим заокругленням і рамкою фокусу, що в ComboBox і полі дати -->
-    <ControlTemplate x:Key="InputTemplate" TargetType="TextBoxBase">
+    <!-- Підказка (placeholder): текст із Tag, видно лише поки поле порожнє. Приклад: <TextBox Tag="Пошук за назвою або кодом…"/> -->
+    <ControlTemplate x:Key="InputTemplate" TargetType="TextBox">
         <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource Radius.Control}" SnapsToDevicePixels="True">
+            <Grid>
+            <TextBlock x:Name="Placeholder" Text="{TemplateBinding Tag}" Foreground="{DynamicResource Brush.TextFaint}"
+                       Margin="{TemplateBinding Padding}" Padding="2,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                       IsHitTestVisible="False" Visibility="Collapsed"/>
             <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
+            </Grid>
         </Border>
         <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.TextFaint}"/>
             </Trigger>
@@ -605,7 +614,8 @@
         <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
         <Setter Property="RowBackground" Value="{DynamicResource Brush.Surface}"/>
-        <Setter Property="AlternatingRowBackground" Value="{DynamicResource Brush.Surface}"/>
+        <Setter Property="AlternatingRowBackground" Value="{DynamicResource Brush.RowAlt}"/>
+        <Setter Property="AlternationCount" Value="2"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}"/>
         <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Brush.Border}"/>
         <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource Brush.Border}"/>
@@ -636,8 +646,19 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}"/>
                 <Setter Property="Foreground" Value="{DynamicResource Brush.Text}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Рядок таблиці: підсвітка під мишею і вибраний рядок. Вибір фарбує весь рядок разом із розгорнутим описом (RowDetails) -->
+    <Style TargetType="DataGridRow">
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.SurfaceAlt}"/>
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Brush.AccentSubtle}"/>
             </Trigger>
         </Style.Triggers>
     </Style>

@@ -33,6 +33,25 @@ public static class ProjectPermissions
     }
 
     /// <summary>
+    /// Хід виконання завдання: оновити статус (прогрес), відмітити підзадачі, відправити на перевірку.
+    /// Керівники й співвиконавці — у будь-якому завданні проєкту; Читач — лише там, де він призначений виконавцем
+    /// (опис ролі «Читач» у документації). Сторонні — ні.
+    /// </summary>
+    public static bool CanProgressTask(ProjectRole? role, bool isAssignee)
+    {
+        return CanCreateTasks(role) || (role == ProjectRole.Reviewer && isAssignee);
+    }
+
+    /// <summary>
+    /// Додавати підзадачі — як створювати завдання: керівники й співвиконавці.
+    /// Читач підзадачі лише відмічає, навіть у призначеному йому завданні.
+    /// </summary>
+    public static bool CanAddSubtasks([NotNullWhen(true)] ProjectRole? role)
+    {
+        return CanCreateTasks(role);
+    }
+
+    /// <summary>
     /// Приймати завдання з перевірки або повертати на доопрацювання: керівники і рецензент (Читач).
     /// </summary>
     public static bool CanReview([NotNullWhen(true)] ProjectRole? role)

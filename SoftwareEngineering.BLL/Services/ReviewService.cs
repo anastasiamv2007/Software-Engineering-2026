@@ -47,10 +47,9 @@ public class ReviewService : BaseService, IReviewService
         }
 
         var role = await this.projectRepository.GetMemberRoleAsync(task.ProjectId, currentUserId);
-        var canSubmit = ProjectPermissions.CanCreateTasks(role) || task.AssigneeId == currentUserId;
-        if (!canSubmit)
+        if (!ProjectPermissions.CanProgressTask(role, task.AssigneeId == currentUserId))
         {
-            return this.Fail(ErrorType.Forbidden, "Відправити на перевірку можуть власник, співвласники, співвиконавці або виконавець завдання.");
+            return this.Fail(ErrorType.Forbidden, "Відправити на перевірку можуть керівники й співвиконавці проєкту, а Читач — лише завдання, де він виконавець.");
         }
 
         if (task.Status is not (TaskItemStatus.Todo or TaskItemStatus.InProgress or TaskItemStatus.NeedsRevision))

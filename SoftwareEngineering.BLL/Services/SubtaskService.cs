@@ -63,9 +63,9 @@ public class SubtaskService : BaseService, ISubtaskService
             return this.Fail<SubtaskModel>(error.Type, error.Message);
         }
 
-        if (!access.CanEdit)
+        if (!access.CanAdd)
         {
-            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Додавати підзадачі можуть лише учасники проєкту та виконавець завдання.");
+            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Додавати підзадачі можуть власник, співвласники та співвиконавці проєкту.");
         }
 
         var subtask = new Subtask
@@ -97,9 +97,9 @@ public class SubtaskService : BaseService, ISubtaskService
             return this.Fail<SubtaskModel>(error.Type, error.Message);
         }
 
-        if (!access.CanEdit)
+        if (!access.CanTick)
         {
-            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Відмічати підзадачі можуть лише учасники проєкту та виконавець завдання.");
+            return this.Fail<SubtaskModel>(ErrorType.Forbidden, "Відмічати підзадачі можуть керівники й співвиконавці проєкту, а Читач — лише у завданні, де він виконавець.");
         }
 
         if (subtask.IsCompleted == isCompleted)
@@ -182,15 +182,17 @@ public class SubtaskService : BaseService, ISubtaskService
 
         return new TaskAccess(
             CanView: role != null || isTaskOwner || isAssignee,
-            CanEdit: ProjectPermissions.CanCreateTasks(role) || isTaskOwner || isAssignee,
+            CanAdd: ProjectPermissions.CanAddSubtasks(role),
+            CanTick: ProjectPermissions.CanProgressTask(role, isAssignee),
             CanManage: ProjectPermissions.IsManager(role) || isTaskOwner,
             Error: null,
             Task: task);
     }
 
     // Task — саме завдання (для запису в історію змін), щоб не читати його з БД вдруге
-    private sealed record TaskAccess(bool CanView, bool CanEdit, bool CanManage, Error? Error, TaskItem? Task = null)
+    // CanAdd — додати підзадачу; CanTick — відмітити виконання (Читачу — лише в призначеному йому завданні)
+    private sealed record TaskAccess(bool CanView, bool CanAdd, bool CanTick, bool CanManage, Error? Error, TaskItem? Task = null)
     {
-        public static TaskAccess Failed(ErrorType type, string message) => new(false, false, false, new Error(type, message));
+        public static TaskAccess Failed(ErrorType type, string message) => new(false, false, false, false, new Error(type, message));
     }
 }

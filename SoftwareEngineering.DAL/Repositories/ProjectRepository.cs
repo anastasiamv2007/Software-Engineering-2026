@@ -30,6 +30,9 @@ public class ProjectRepository : IProjectRepository
         return await context.Projects
             .AsNoTracking()
             .Include(p => p.Tasks)
+
+            // Лише власний запис учасника: з нього береться роль користувача в проєкті
+            .Include(p => p.Members.Where(m => m.UserId == userId))
             .Where(p => p.OwnerId == userId || p.Members.Any(m => m.UserId == userId))
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();

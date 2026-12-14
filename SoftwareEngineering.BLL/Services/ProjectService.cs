@@ -31,7 +31,16 @@ public class ProjectService : BaseService, IProjectService
         }
 
         var projects = await this.projectRepository.GetAllByUserIdAsync(userId);
-        IReadOnlyList<ProjectModel> models = projects.Select(ToModel).ToList();
+        IReadOnlyList<ProjectModel> models = projects
+            .Select(project =>
+            {
+                var model = ToModel(project);
+                model.CurrentUserRole = project.OwnerId == userId
+                    ? ProjectRole.Owner
+                    : project.Members.FirstOrDefault(member => member.UserId == userId)?.Role;
+                return model;
+            })
+            .ToList();
         return Result.Ok(models);
     }
 

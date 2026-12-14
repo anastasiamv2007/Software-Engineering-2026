@@ -8,6 +8,8 @@
     <SolidColorBrush x:Key="Brush.Window" Color="#1E1E1E"/>
     <SolidColorBrush x:Key="Brush.Surface" Color="#252526"/>
     <SolidColorBrush x:Key="Brush.SurfaceAlt" Color="#2D2D30"/>
+    <!-- Кожен другий рядок таблиці («зебра», як у розумних таблицях Excel) -->
+    <SolidColorBrush x:Key="Brush.RowAlt" Color="#2A2A2B"/>
     <SolidColorBrush x:Key="Brush.Neutral" Color="#3A3A3D"/>
     <SolidColorBrush x:Key="Brush.Input" Color="#313131"/>
     <SolidColorBrush x:Key="Brush.Border" Color="#3C3C3C"/>

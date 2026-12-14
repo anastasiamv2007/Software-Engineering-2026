@@ -5,6 +5,7 @@ using SoftwareEngineering.BLL.Results;
 using SoftwareEngineering.BLL.Services;
 using SoftwareEngineering.DAL.Enums;
 using SoftwareEngineering.ViewModels.Activity;
+using SoftwareEngineering.ViewModels.Tasks;
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
@@ -20,7 +21,6 @@ namespace SoftwareEngineering.Client
         private readonly ITaskService taskService;
         private readonly IProjectService projectService;
         private readonly IUserSession userSession;
-        private IReadOnlyList<TaskModel> allTasks = new List<TaskModel>();
         private TaskModel? currentSelectedTask;
         private readonly ICategoryService categoryService;
         private readonly ISubtaskService subtaskService;
@@ -33,6 +33,10 @@ namespace SoftwareEngineering.Client
         private string selectedCategoryColor = CategoryPalette[0];
         private readonly IStatisticsService statisticsService;
         private readonly ActivityViewModel activityViewModel;
+        private readonly TasksViewModel tasksViewModel;
+
+        // Завдання, відкрите на сторінці деталей: з нього працюють кнопки «Редагувати» і «Копіювати» там
+        private TaskModel? detailsTask;
 
 
         private static readonly string[] CategoryPalette =
@@ -40,7 +44,7 @@ namespace SoftwareEngineering.Client
             "#3B82F6", "#EC4899", "#8B5CF6", "#10B981", "#F59E0B", "#EF4444", "#06B6D4", "#6366F1",
         };
 
-        public MainWindow(ITaskService taskService, IProjectService projectService, IUserSession userSession, ICategoryService categoryService, ISubtaskService subtaskService, ICommentService commentService, IStatisticsService statisticsService, IReviewService reviewService, IAuthService authService, IActivityLogService activityLogService, ActivityViewModel activityViewModel)
+        public MainWindow(ITaskService taskService, IProjectService projectService, IUserSession userSession, ICategoryService categoryService, ISubtaskService subtaskService, ICommentService commentService, IStatisticsService statisticsService, IReviewService reviewService, IAuthService authService, IActivityLogService activityLogService, ActivityViewModel activityViewModel, TasksViewModel tasksViewModel)
         {
             InitializeComponent();
             this.taskService = taskService ?? throw new ArgumentNullException(nameof(taskService));
@@ -58,6 +62,12 @@ namespace SoftwareEngineering.Client
             // MVVM: сторінка «Активності» бере дані з ViewModel через Binding; вікно лише відкриває завдання на її прохання
             Page_Activity.DataContext = activityViewModel;
             activityViewModel.TaskOpenRequested += async (_, taskId) => await OpenTaskDetailsAsync(taskId);
+
+            // MVVM: список завдань — TasksViewModel; вікно виконує дії з меню «⋯» і оновлює залежні сторінки
+            this.tasksViewModel = tasksViewModel ?? throw new ArgumentNullException(nameof(tasksViewModel));
+            Page_Tasks.DataContext = tasksViewModel;
+            tasksViewModel.ActionRequested += OnTaskActionRequested;
+            tasksViewModel.TasksReloaded += async (_, _) => await OnTasksReloadedAsync();
 
             BuildCategoryPalette();
             StartCategoryCreateMode();
@@ -85,10 +95,9 @@ namespace SoftwareEngineering.Client
         {
             // Подвійний клік по заголовку чи смузі прокрутки не має відкривати деталі вибраного раніше рядка
             var row = ItemsControl.ContainerFromElement(TasksDataGrid, (DependencyObject)e.OriginalSource) as DataGridRow;
-            if (row?.Item is TaskModel)
+            if (row?.Item is TaskRowViewModel task)
             {
-                // Та сама логіка, що й у кнопки "Деталі"
-                GoToDetails_Click(sender, new RoutedEventArgs());
+                tasksViewModel.OpenDetails(task);
             }
         }
 
@@ -115,6 +124,18 @@ namespace SoftwareEngineering.Client
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
             menu.MinWidth = AccountButton.ActualWidth;
             menu.IsOpen = true;
+        }
+
+        // «⋯» у рядку списку завдань: відкрити меню під кнопкою лівим кліком (як меню облікового запису).
+        // Це лише показ меню — самі дії виконують команди TaskRowViewModel
+        private void RowMenuButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button { ContextMenu: { } menu } button)
+            {
+                menu.PlacementTarget = button;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
+            }
         }
 
         private void SignOut_Click(object sender, RoutedEventArgs e)
@@ -319,6 +340,12 @@ namespace SoftwareEngineering.Client
                 element.Visibility = element.Name == $"Page_{page}" ? Visibility.Visible : Visibility.Collapsed;
             }
 
+            // Список завдань, огляд і календар беруть свіжі дані з БД (з обмеженням частоти)
+            if (page is "Tasks" or "Overview" or "Calendar")
+            {
+                await RefreshTasksIfStaleAsync();
+            }
+
             // Список категорій оновлюємо щоразу, коли відкривається вкладка
             if (page == "Categories")
             {
@@ -367,76 +394,55 @@ namespace SoftwareEngineering.Client
             NavTasks.IsChecked = true;
         }
 
+        // Після власних змін (створення, редагування, видалення) — перечитати з БД одразу, без обмеження частоти
         private async Task LoadTasksAsync()
         {
-            // Лише завдання проєктів, де користувач — власник або співвиконавець
-            var result = await taskService.GetUserTasksAsync(CurrentUserId);
-            if (result.ShowIfFailed("Не вдалося завантажити завдання"))
-            {
-                return;
-            }
+            await tasksViewModel.LoadAsync(force: true);
+        }
 
-            allTasks = result.Value!;
-            ApplyFilter();
+        // Перехід на вкладку: свіжі дані з БД, але не частіше ніж раз на 10 с (TasksViewModel.MinRefreshInterval)
+        private async Task RefreshTasksIfStaleAsync()
+        {
+            await tasksViewModel.LoadAsync();
+        }
+
+        // Завдання перечитано — календар, «Моя робота» й огляд показують ті самі дані
+        private async Task OnTasksReloadedAsync()
+        {
             if (Page_Calendar.Visibility == Visibility.Visible)
             {
                 RenderCalendar();
             }
+
             if (Page_MyWork.Visibility == Visibility.Visible)
             {
                 await LoadMyWorkAsync();
             }
 
-            await UpdateStatsAsync(); ;
+            await UpdateStatsAsync();
         }
 
-        private void ApplyFilter()
+        // Дія з меню «⋯» або подвійний клік у списку завдань
+        private async void OnTaskActionRequested(object? sender, TaskActionRequest request)
         {
-            if (allTasks == null) return;
-
-            var criteria = new TaskFilterCriteria
+            switch (request.Action)
             {
-                Status = GetSelectedEnum<TaskItemStatus>(FilterStatusComboBox),
-                Priority = GetSelectedEnum<TaskPriority>(FilterPriorityComboBox),
-                CategoryId = GetSelectedCategoryId(FilterCategoryComboBox),
-                OnlyOverdue = FilterOverdueCheckBox.IsChecked ?? false,
-                DeadlineFrom = FilterDeadlineFromPicker.SelectedDate,
-                DeadlineTo = FilterDeadlineToPicker.SelectedDate,
-                SortBy = GetSelectedEnum<TaskSortOption>(SortComboBox) ?? TaskSortOption.ByDeadlineAsc,
-            };
-
-            var filterResult = TaskFilter.Apply(allTasks, criteria);
-            if (filterResult.IsFailure)
-            {
-                // Помилку видно під панеллю фільтрів, а не у вікні: фільтр змінюють часто, MessageBox заважав би
-                FilterErrorText.Text = filterResult.Error!.Message;
-                FilterErrorText.Visibility = Visibility.Visible;
-                return;
+                case TaskAction.Details:
+                    await OpenTaskDetailsAsync(request.Task.Id);
+                    break;
+                case TaskAction.Edit:
+                    await StartEditAsync(request.Task);
+                    break;
+                case TaskAction.Copy:
+                    await CopyTaskAsync(request.Task);
+                    break;
+                case TaskAction.UpdateProgress:
+                    StartUpdateProgress(request.Task);
+                    break;
+                case TaskAction.Delete:
+                    StartDelete(request.Task);
+                    break;
             }
-
-            FilterErrorText.Visibility = Visibility.Collapsed;
-
-            IReadOnlyList<TaskModel> filteredList = filterResult.Value!;
-
-            // Пошук за назвою працює поверх фільтрів
-            var query = SearchBox.Text?.Trim() ?? string.Empty;
-            if (!string.IsNullOrEmpty(query))
-            {
-                filteredList = filteredList.Where(t => t.Title.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
-
-            TasksDataGrid.ItemsSource = filteredList;
-        }
-
-        private static T? GetSelectedEnum<T>(ComboBox comboBox) where T : struct
-        {
-            if (comboBox?.SelectedItem is ComboBoxItem { Tag: not null } selectedItem &&
-                Enum.TryParse(selectedItem.Tag.ToString(), out T result))
-            {
-                return result;
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -444,7 +450,7 @@ namespace SoftwareEngineering.Client
         /// </summary>
         private void RefreshCategoryLists(IReadOnlyList<CategoryModel> categories)
         {
-            FillCategoryComboBox(FilterCategoryComboBox, categories, "Всі");
+            tasksViewModel.SetCategories(categories);
             FillCategoryComboBox(CategoryComboBox, categories, "Без категорії");
             FillCategoryComboBox(EditCategoryComboBox, categories, "Без категорії");
         }
@@ -492,33 +498,6 @@ namespace SoftwareEngineering.Client
                 .FirstOrDefault(item => item.Tag as int? == categoryId) ?? comboBox.Items[0];
         }
 
-        private void OnFilterChanged(object sender, RoutedEventArgs e)
-        {
-            if (IsLoaded)
-            {
-                ApplyFilter();
-            }
-        }
-
-        private void OnClearFiltersClicked(object sender, RoutedEventArgs e)
-        {
-            FilterStatusComboBox.SelectedIndex = 0;
-            FilterPriorityComboBox.SelectedIndex = 0;
-            FilterCategoryComboBox.SelectedIndex = 0;
-            SortComboBox.SelectedIndex = 0;
-            FilterOverdueCheckBox.IsChecked = false;
-            FilterDeadlineFromPicker.SelectedDate = null;
-            FilterDeadlineToPicker.SelectedDate = null;
-            SearchBox.Text = string.Empty;
-
-            ApplyFilter();
-        }
-
-        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            if (allTasks != null) ApplyFilter();
-        }
-
         private async Task UpdateStatsAsync()
         {
             var result = await statisticsService.GetStatisticsAsync(CurrentUserId);
@@ -542,7 +521,7 @@ namespace SoftwareEngineering.Client
             AnProgressText.Text = $"Виконано завдань: {stats.CompletedPercent:0}%";
 
 
-            UpcomingList.ItemsSource = allTasks
+            UpcomingList.ItemsSource = tasksViewModel.AllTasks
               .Where(t => t.Status != TaskItemStatus.Done)
               .OrderBy(t => t.Deadline)
               .Take(5)
@@ -592,26 +571,17 @@ namespace SoftwareEngineering.Client
             NavTasks.IsChecked = true;
         }
 
-        private async void GoToDetails_Click(object sender, RoutedEventArgs e)
+        // Кнопка «Копіювати» на сторінці деталей
+        private async void CopyTask_Click(object sender, RoutedEventArgs e)
         {
-            if (TasksDataGrid.SelectedItem is TaskModel selected)
+            if (detailsTask is { } task)
             {
-                await OpenTaskDetailsAsync(selected.Id);
-            }
-            else
-            {
-                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
+                await CopyTaskAsync(task);
             }
         }
 
-        private async void CopyTask_Click(object sender, RoutedEventArgs e)
+        private async Task CopyTaskAsync(TaskModel selected)
         {
-            if (TasksDataGrid.SelectedItem is not TaskModel selected)
-            {
-                MessageBox.Show("Виберіть завдання, яке потрібно скопіювати.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
             var dialog = new DuplicateTaskWindow(taskService, selected, CurrentUserId) { Owner = this };
             if (dialog.ShowDialog() != true || dialog.CreatedTask is not { } copy)
             {
@@ -623,12 +593,13 @@ namespace SoftwareEngineering.Client
             await LoadTasksAsync();
             ShowPage("Tasks");
             NavTasks.IsChecked = true;
-            TasksDataGrid.SelectedItem = allTasks.FirstOrDefault(task => task.Id == copy.Id);
+            tasksViewModel.Select(copy.Id);
         }
 
         private void ShowTaskDetails(TaskDetailsModel details)
         {
             var task = details.Task;
+            detailsTask = task;
 
             DetailsCodeText.Text = $"{task.TaskCode} · {details.ProjectName}";
             DetailsTitleText.Text = task.Title;
@@ -670,24 +641,25 @@ namespace SoftwareEngineering.Client
             AddInfoRow("Ваша роль", details.CurrentUserRole.HasValue ? RoleText(details.CurrentUserRole.Value) : "Автор завдання");
             AddInfoRow("Ваші права", details.CanDeleteOrChangeDeadline
                 ? "Редагування, дедлайн, видалення"
-                : details.CanEdit ? "Редагування (без дедлайну та видалення)" : "Лише перегляд");
+                : details.CanEdit ? "Редагування (без дедлайну та видалення)"
+                : details.CanProgress ? "Прогрес, відмітка підзадач, відправка на перевірку (ви виконавець)"
+                : "Перегляд і власні коментарі");
 
             DetailsEditButton.IsEnabled = details.CanEdit;
 
             // Копіювати, як і створювати, можуть лише власник проєкту та співвиконавці
             DetailsCopyButton.IsEnabled = ProjectPermissions.CanCreateTasks(details.CurrentUserRole);
 
-            // Ті самі права, що перевіряє SubtaskService: відмічати може і виконавець, видаляти — автор завдання або власник проєкту
+            // Ті самі права, що перевіряють сервіси (ProjectPermissions): відмічати — CanProgress (Читачу лише як виконавцю),
+            // додавати — CanAddSubtasks (Читачу ні), видаляти — автор завдання або керівник проєкту
             detailsTaskId = task.Id;
-            var canEditSubtasks = details.CanEdit || task.AssigneeId == CurrentUserId;
-            DetailsSubtasksList.IsEnabled = canEditSubtasks;
-            DetailsAddSubtaskPanel.Visibility = canEditSubtasks ? Visibility.Visible : Visibility.Collapsed;
+            DetailsSubtasksList.IsEnabled = details.CanProgress;
+            DetailsAddSubtaskPanel.Visibility = details.CanAddSubtasks ? Visibility.Visible : Visibility.Collapsed;
             DetailsSubtasksList.Tag = details.CanDeleteOrChangeDeadline ? Visibility.Visible : Visibility.Collapsed;
             NewSubtaskTitleTextBox.Clear();
             NewCommentTextBox.Clear();
 
-            var canSubmitForReview =
-                (ProjectPermissions.CanCreateTasks(details.CurrentUserRole) || task.AssigneeId == CurrentUserId) &&
+            var canSubmitForReview = details.CanProgress &&
                 task.Status is TaskItemStatus.Todo or TaskItemStatus.InProgress or TaskItemStatus.NeedsRevision;
 
             DetailsSubmitReviewButton.Visibility = canSubmitForReview ? Visibility.Visible : Visibility.Collapsed;
@@ -774,29 +746,27 @@ namespace SoftwareEngineering.Client
         };
 
 
+        // Кнопка «Редагувати» на сторінці деталей
         private async void GoToEdit_Click(object sender, RoutedEventArgs e)
         {
-            if (TasksDataGrid.SelectedItem is TaskModel selected)
+            if (detailsTask is { } task)
             {
-                currentSelectedTask = selected;
-
-                EditTitleTextBox.Text = selected.Title;
-                EditDescriptionTextBox.Text = selected.Description;
-                EditDeadlineDatePicker.SelectedDate = selected.Deadline;
-
-                SelectPriority(EditPriorityOptions, selected.Priority);
-
-                SelectCategory(EditCategoryComboBox, selected.CategoryId);
-                await LoadAssigneeChoicesAsync(selected);
-
-
-                ShowPage("Edit");
+                await StartEditAsync(task);
             }
+        }
 
-            else
-            {
-                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
+        private async Task StartEditAsync(TaskModel selected)
+        {
+            currentSelectedTask = selected;
+
+            EditTitleTextBox.Text = selected.Title;
+            EditDescriptionTextBox.Text = selected.Description;
+            EditDeadlineDatePicker.SelectedDate = selected.Deadline;
+            SelectPriority(EditPriorityOptions, selected.Priority);
+            SelectCategory(EditCategoryComboBox, selected.CategoryId);
+            await LoadAssigneeChoicesAsync(selected);
+
+            ShowPage("Edit");
         }
 
         private async void SaveEditButton_Click(object sender, RoutedEventArgs e)
@@ -848,14 +818,8 @@ namespace SoftwareEngineering.Client
         private TaskModel? progressTask;
         private TaskModel? deleteTask;
 
-        private void GoToUpdateProgress_Click(object sender, RoutedEventArgs e)
+        private void StartUpdateProgress(TaskModel selected)
         {
-            if (TasksDataGrid.SelectedItem is not TaskModel selected)
-            {
-                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
             progressTask = selected;
             ProgTaskText.Text = $"{selected.TaskCode} · {selected.Title}";
             ShowPage("UpdateProgress");
@@ -890,14 +854,8 @@ namespace SoftwareEngineering.Client
             NavTasks.IsChecked = true;
         }
 
-        private void GoToDelete_Click(object sender, RoutedEventArgs e)
+        private void StartDelete(TaskModel selected)
         {
-            if (TasksDataGrid.SelectedItem is not TaskModel selected)
-            {
-                MessageBox.Show("Виберіть завдання зі списку.", "Увага", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
             deleteTask = selected;
             DelTaskText.Text = $"{selected.TaskCode} · {selected.Title}";
             DelStatusText.Text = "Підтвердьте видалення. Підзадачі й коментарі завдання буде видалено разом з ним.";
@@ -1486,7 +1444,7 @@ namespace SoftwareEngineering.Client
                 calendarSelectedDay = calendarMonth;
             }
 
-            var days = TaskCalendar.BuildMonth(allTasks, calendarMonth.Year, calendarMonth.Month, DateTime.Now, calendarSelectedDay);
+            var days = TaskCalendar.BuildMonth(tasksViewModel.AllTasks, calendarMonth.Year, calendarMonth.Month, DateTime.Now, calendarSelectedDay);
             CalendarDaysControl.ItemsSource = days;
             CalendarMonthTitle.Text = Capitalize(calendarMonth.ToString("MMMM yyyy", UkrainianCulture));
             ShowCalendarDay(days.Single(day => day.IsSelected));

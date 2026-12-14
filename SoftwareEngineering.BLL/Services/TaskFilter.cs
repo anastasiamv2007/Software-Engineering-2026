@@ -61,6 +61,19 @@ public static class TaskFilter
             query = query.Where(t => t.CategoryId == criteria.CategoryId.Value);
         }
 
+        if (criteria.ProjectId.HasValue)
+        {
+            query = query.Where(t => t.ProjectId == criteria.ProjectId.Value);
+        }
+
+        // Пошук за назвою або кодом (документація: «Пошук завдань за назвою та кодом»)
+        var search = criteria.SearchText?.Trim();
+        if (!string.IsNullOrEmpty(search))
+        {
+            query = query.Where(t => t.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                                     t.TaskCode.Contains(search, StringComparison.OrdinalIgnoreCase));
+        }
+
         // Прострочена: дедлайн минув, а статус не Done
         if (criteria.OnlyOverdue)
         {
