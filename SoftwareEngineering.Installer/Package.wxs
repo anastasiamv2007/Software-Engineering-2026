@@ -1,0 +1,39 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Planora" Manufacturer="Planora Team" Version="1.0.0"
+           UpgradeCode="d784f0c0-0805-4d56-b32c-65eac4ab28cd">
+
+    <!-- Нова версія сама замінює стару; стару поверх нової ставити не дає -->
+    <MajorUpgrade DowngradeErrorMessage="Вже встановлена новіша версія Planora." />
+    <!-- Усі файли всередині одного .msi -->
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Іконка для ярликів і для «Програм та компонентів» -->
+    <Icon Id="Planora.exe" SourceFile="$(var.PublishDir)SoftwareEngineering.Client.exe" />
+    <Property Id="ARPPRODUCTICON" Value="Planora.exe" />
+
+    <!-- C:\Program Files\Planora -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Planora" />
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="AppFiles" />
+    </Feature>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <!-- Головний exe окремо, щоб прикріпити до нього ярлики -->
+      <Component>
+        <File Source="$(var.PublishDir)SoftwareEngineering.Client.exe" KeyPath="yes">
+          <Shortcut Name="Planora" Directory="ProgramMenuFolder" Advertise="yes"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Planora.exe" />
+          <Shortcut Name="Planora" Directory="DesktopFolder" Advertise="yes"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Planora.exe" />
+        </File>
+      </Component>
+      <!-- Решта файлів з publish (dll, runtime) — автоматично -->
+      <Files Include="$(var.PublishDir)**">
+        <Exclude Files="$(var.PublishDir)SoftwareEngineering.Client.exe" />
+      </Files>
+    </ComponentGroup>
+  </Package>
+</Wix>

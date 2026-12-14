@@ -8,6 +8,8 @@
 		<UseWPF>true</UseWPF>
 		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 		<UserSecretsId>893a71a9-fa72-4333-920a-4b6c37506293</UserSecretsId>
+		<!-- Іконка exe: її показують Провідник, ярлики, панель задач і «Програми та компоненти» (через MSI) -->
+		<ApplicationIcon>Assets\planora.ico</ApplicationIcon>
 		
 	</PropertyGroup>
 
