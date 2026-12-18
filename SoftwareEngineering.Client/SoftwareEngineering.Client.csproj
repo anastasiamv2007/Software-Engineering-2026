@@ -38,4 +38,12 @@
 		<ProjectReference Include="..\SoftwareEngineering.ViewModels\SoftwareEngineering.ViewModels.csproj" />
 	</ItemGroup>
 
+	<!-- Кнопка Publish із профілем PlanoraMsi: після публікації зібрати інсталятор
+	     SoftwareEngineering.Installer\bin\Release\Planora.msi. Файли вже в publish,
+	     тому проєкт інсталятора не публікує їх удруге (SkipAppPublish) -->
+	<Target Name="BuildPlanoraMsi" AfterTargets="Publish" Condition="'$(BuildPlanoraMsi)' == 'true'">
+		<Exec Command="dotnet build &quot;$(MSBuildProjectDirectory)\..\SoftwareEngineering.Installer\SoftwareEngineering.Installer.wixproj&quot; -c Release -nologo -p:SkipAppPublish=true" />
+		<Message Importance="high" Text="Інсталятор готовий: SoftwareEngineering.Installer\bin\Release\Planora.msi" />
+	</Target>
+
 </Project>

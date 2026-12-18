@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <!-- Перед збиранням MSI: зібрати Planora разом із .NET runtime у папку publish -->
-  <Target Name="PublishApp" BeforeTargets="BeforeBuild">
+  <Target Name="PublishApp" BeforeTargets="BeforeBuild" Condition="'$(SkipAppPublish)' != 'true'">
     <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\SoftwareEngineering.Client\SoftwareEngineering.Client.csproj&quot; -c Release -r win-x64 --self-contained true -o &quot;$(PublishDir)&quot;" />
   </Target>
 </Project>
